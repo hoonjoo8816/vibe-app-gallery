@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#8fd3ff">
+<title>바이브코딩 전시관</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&amp;display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="gallery.css">
+<script src="config.js"></script>
+<script src="checks.js"></script>
+<script src="gallery.js"></script>
+</head>
+<body class="p-index">
+<div class="sky" aria-hidden="true"><i class="cloud c1"></i><i class="cloud c2"></i><i class="cloud c3"></i></div>
+<header class="hero" id="hero">
+  <div class="balloons" aria-hidden="true">
+    <i class="balloon" style="--x:3%;--y:10%;--d:16;--s:1;--t:6s;--c:var(--pink)"><b></b></i>
+    <i class="balloon" style="--x:44%;--y:4%;--d:34;--s:.75;--t:7.4s;--c:var(--yellow)"><b></b></i>
+    <i class="balloon" style="--x:93%;--y:8%;--d:24;--s:1.05;--t:8s;--c:var(--mint)"><b></b></i>
+    <i class="balloon b-wide" style="--x:56%;--y:66%;--d:42;--s:.7;--t:6.6s;--c:var(--purple)"><b></b></i>
+    <i class="balloon b-wide" style="--x:63%;--y:22%;--d:28;--s:.85;--t:7.8s;--c:var(--blue)"><b></b></i>
+    <i class="balloon" style="--x:96%;--y:60%;--d:20;--s:.72;--t:9s;--c:var(--pink)"><b></b></i>
+  </div>
+  <div class="wrap hero-in">
+    <div class="hero-text">
+      <p class="kick"><span aria-hidden="true">🎟️</span> 학생들이 말로 만든 웹앱</p>
+      <h1 id="siteTitle" class="title3d">우리 학교 바이브코딩 전시관</h1>
+      <p class="lead">친구가 만든 앱에 직접 타 보고, 좋았던 점에 응원 스티커를 붙여 주세요.</p>
+      <div class="hero-actions">
+        <a class="btn yellow big" href="upload.html" id="uploadBtn"><span aria-hidden="true">🎈</span> 내 앱 올리기</a>
+        <span class="stat" id="stat"></span>
+      </div>
+      <ul class="legend" aria-label="응원 스티커 종류">
+        <li><span aria-hidden="true" style="--c:#fff1b8">💡</span> 아이디어가 좋아요</li>
+        <li><span aria-hidden="true" style="--c:#c9f7e8">🛠️</span> 진짜 쓸모 있어요</li>
+        <li><span aria-hidden="true" style="--c:#ffd9e4">🎨</span> 디자인이 멋져요</li>
+      </ul>
+    </div>
+    <div class="ferris" id="ferris" aria-hidden="true">
+      <svg class="ferris-legs" viewBox="0 0 100 118" aria-hidden="true">
+        <path d="M50 50 L17 113 M50 50 L83 113 M30 88 L70 88" stroke="#1b1f3b" stroke-width="3.6" stroke-linecap="round" fill="none"/>
+        <path d="M50 50 L17 113 M50 50 L83 113 M30 88 L70 88" stroke="#8f5bff" stroke-width="1.3" stroke-linecap="round" fill="none"/>
+        <rect x="5" y="111.5" width="90" height="5.5" rx="2.75" fill="#1b1f3b"/>
+      </svg>
+      <div class="wheel">
+        <svg class="wheel-art" viewBox="-110 -110 220 220" aria-hidden="true">
+          <circle r="97" fill="rgba(255,255,255,.3)"/>
+          <g stroke="#1b1f3b" stroke-width="2.4"><line y2="-97" transform="rotate(0)"/><line y2="-97" transform="rotate(45)"/><line y2="-97" transform="rotate(90)"/><line y2="-97" transform="rotate(135)"/><line y2="-97" transform="rotate(180)"/><line y2="-97" transform="rotate(225)"/><line y2="-97" transform="rotate(270)"/><line y2="-97" transform="rotate(315)"/></g>
+          <g stroke="#1b1f3b" stroke-width="1.1" opacity=".45"><line y2="-97" transform="rotate(22.5)"/><line y2="-97" transform="rotate(67.5)"/><line y2="-97" transform="rotate(112.5)"/><line y2="-97" transform="rotate(157.5)"/><line y2="-97" transform="rotate(202.5)"/><line y2="-97" transform="rotate(247.5)"/><line y2="-97" transform="rotate(292.5)"/><line y2="-97" transform="rotate(337.5)"/></g>
+          <circle r="62" fill="none" stroke="#1b1f3b" stroke-width="3"/>
+          <circle r="62" fill="none" stroke="#2fd6a6" stroke-width="1.2"/>
+          <circle r="97" fill="none" stroke="#1b1f3b" stroke-width="7"/>
+          <circle r="97" fill="none" stroke="#ff5c8a" stroke-width="2.6"/>
+          <g class="bulbs"><circle class="bulb" cy="-97" r="3.6" transform="rotate(0.0)"/><circle class="bulb" cy="-97" r="3.6" transform="rotate(22.5)"/><circle class="bulb" cy="-97" r="3.6" transform="rotate(45.0)"/><circle class="bulb" cy="-97" r="3.6" transform="rotate(67.5)"/><circle class="bulb" cy="-97" r="3.6" transform="rotate(90.0)"/><circle class="bulb" cy="-97" r="3.6" transform="rotate(112.5)"/><circle class="bulb" cy="-97" r="3.6" transform="rotate(135.0)"/><circle class="bulb" cy="-97" r="3.6" transform="rotate(157.5)"/><circle class="bulb" cy="-97" r="3.6" transform="rotate(180.0)"/><circle class="bulb" cy="-97" r="3.6" transform="rotate(202.5)"/><circle class="bulb" cy="-97" r="3.6" transform="rotate(225.0)"/><circle class="bulb" cy="-97" r="3.6" transform="rotate(247.5)"/><circle class="bulb" cy="-97" r="3.6" transform="rotate(270.0)"/><circle class="bulb" cy="-97" r="3.6" transform="rotate(292.5)"/><circle class="bulb" cy="-97" r="3.6" transform="rotate(315.0)"/><circle class="bulb" cy="-97" r="3.6" transform="rotate(337.5)"/></g>
+          <circle r="15" fill="#ffd23f" stroke="#1b1f3b" stroke-width="4"/>
+          <circle r="5" fill="#1b1f3b"/>
+        </svg>
+      <div class="seat" style="--i:0;--c:var(--pink)"><div class="seat-in"><span class="gondola"><span class="g-emoji">📅</span></span></div></div>
+      <div class="seat" style="--i:1;--c:var(--yellow)"><div class="seat-in"><span class="gondola"><span class="g-emoji">🎮</span></span></div></div>
+      <div class="seat" style="--i:2;--c:var(--mint)"><div class="seat-in"><span class="gondola"><span class="g-emoji">🎵</span></span></div></div>
+      <div class="seat" style="--i:3;--c:var(--blue)"><div class="seat-in"><span class="gondola"><span class="g-emoji">🧪</span></span></div></div>
+      <div class="seat" style="--i:4;--c:var(--purple)"><div class="seat-in"><span class="gondola"><span class="g-emoji">🌱</span></span></div></div>
+      <div class="seat" style="--i:5;--c:var(--pink)"><div class="seat-in"><span class="gondola"><span class="g-emoji">💡</span></span></div></div>
+      <div class="seat" style="--i:6;--c:var(--yellow)"><div class="seat-in"><span class="gondola"><span class="g-emoji">🐾</span></span></div></div>
+      <div class="seat" style="--i:7;--c:var(--mint)"><div class="seat-in"><span class="gondola"><span class="g-emoji">🌦️</span></span></div></div>
+      </div>
+    </div>
+  </div>
+</header>
+<div class="marquee" id="marquee" hidden><div class="marquee-track" id="marqueeTrack"></div></div>
+<main class="wrap" id="main">
+  <div class="tools" id="tools">
+    <input type="search" id="q" placeholder="앱 이름·닉네임·소개로 찾기" aria-label="앱 찾기">
+    <div class="chips" id="classes" role="group" aria-label="반 고르기"></div>
+    <div class="seg" role="group" aria-label="보는 순서">
+      <button type="button" data-order="shuffle" aria-pressed="true">섞어 보기</button>
+      <button type="button" data-order="new" aria-pressed="false">새로 올라온 순</button>
+    </div>
+  </div>
+  <p class="msg" id="msg" role="status"></p>
+  <div class="grid" id="grid"></div>
+</main>
+<footer class="foot">
+  <div class="wrap">
+    <p>학생 작품이에요. 앱에 실명·연락처 같은 개인정보를 입력하지 마세요. 걱정되는 앱은 앱 화면의 「알리기」로 알려 주세요.</p>
+  </div>
+</footer>
+<script>Gallery.index();</script>
+</body>
+</html>
