@@ -758,11 +758,12 @@
     f.title = app.title + ' (학생 앱)';
     f.src = 'app.html?id=' + encodeURIComponent(app.id) + '&v=' + (app.ver || 0) + '&embed=1';
     S.appOpen = true;
+    if (Music) Music.hold('app', true);
     live.status(1);
     openDialog(d);
     $('#appClose').focus();
   }
-  $('#appDlg').addEventListener('close', () => { $('#appFrame').src = 'about:blank'; S.appOpen = false; live.status(0); });
+  $('#appDlg').addEventListener('close', () => { $('#appFrame').src = 'about:blank'; S.appOpen = false; if (Music) Music.hold('app', false); live.status(0); });
   window.addEventListener('message', (e) => {
     if (e.origin !== location.origin || !e.data || e.data.vg !== 'close') return;
     if ($('#appDlg').open) $('#appDlg').close();
@@ -971,7 +972,10 @@
       return '';
     }
     function who(text, kind, icon) { const w = $('#who'); rich(w, icon, text); w.dataset.kind = kind; }
-    function count() { who('지금 ' + (S.peers.size + 1) + '명이 놀이공원에 있어요', 'live', 'dotGreen'); }
+    // 좁은 휴대폰에서는 위쪽 단추 옆에 한 줄로 들어가게 짧게 쓴다.
+    const narrow = matchMedia('(max-width: 420px)');
+    function count() { const n = S.peers.size + 1; who(narrow.matches ? n + '명이 함께 있어요' : '지금 ' + n + '명이 놀이공원에 있어요', 'live', 'dotGreen'); }
+    narrow.addEventListener('change', () => { if ($('#who').dataset.kind === 'live') count(); });
     function send(o) { if (ws && ws.readyState === 1) { ws.send(JSON.stringify(o)); return true; } return false; }
     function start() {
       if (started) return;
@@ -1285,6 +1289,55 @@
     walkTo((e.clientX - r.left) / r.width * W.W * T, (e.clientY - r.top) / r.height * W.H * T);
   });
 
+  /* ───────── 배경음 (music.js) ───────── */
+
+  const Music = window.ParkMusic && window.ParkMusic.supported ? window.ParkMusic : null;
+  function musicUi() {
+    const b = $('#musicBtn');
+    if (!Music) { b.hidden = true; return; }
+    const on = Music.isOn(), v = Math.round(Music.volume() * 100);
+    b.hidden = false;
+    b.setAttribute('aria-pressed', String(on));
+    b.setAttribute('aria-label', on ? '배경음 끄기' : '배경음 켜기');
+    b.title = (on ? '배경음 끄기' : '배경음 켜기') + ' (M)';
+    $('i', b).className = 'pi pi-' + (on ? 'sound' : 'mute');
+    $('#musicVol').value = v;
+    $('#musicVolOut').textContent = v;
+  }
+  function musicToggle() {
+    if (!Music) return;
+    const on = Music.toggle();
+    musicUi();
+    toast(on ? '배경음을 켰어요.' : '배경음을 껐어요.', on ? 'sound' : 'mute');
+  }
+  if (Music) {
+    $('#musicBtn').addEventListener('click', musicToggle);
+    $('#musicVol').addEventListener('input', (e) => {
+      const v = Number(e.target.value);
+      Music.volume(v / 100);
+      if (v > 0 && !Music.isOn()) Music.set(true);
+      musicUi();
+    });
+    // 브라우저는 사용자가 화면을 누르거나 키를 친 뒤에만 소리를 낸다.
+    const unlock = () => {
+      Music.unlock();
+      window.removeEventListener('pointerdown', unlock, true);
+      window.removeEventListener('keydown', unlock, true);
+    };
+    window.addEventListener('pointerdown', unlock, true);
+    window.addEventListener('keydown', unlock, true);
+  }
+  musicUi();
+  // 무대에서 4칸 안은 공연 곡, 11칸 밖은 공원 곡. 그 사이는 섞는다.
+  let moodAt = 0;
+  function musicMood(now) {
+    if (!Music || now - moodAt < 250) return;
+    moodAt = now;
+    const ST = W.STAGE;
+    const dx = Math.max(0, Math.abs(S.p.x - ST.cx) - ST.w / 2), dy = Math.max(0, ST.y - S.p.y, S.p.y - ST.front);
+    Music.mood(clamp((11 - Math.hypot(dx, dy) / T) / 7, 0, 1));
+  }
+
   /* ───────── 입력 ───────── */
 
   const KEYMAP = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
@@ -1296,6 +1349,7 @@
     const dir = KEYMAP[e.code];
     if (dir) { if (flight) finishFlight(); S.keys.add(dir); e.preventDefault(); return; }
     if (e.key === 'Shift') { S.run = true; return; }
+    if (e.code === 'KeyM') { if (!e.repeat) musicToggle(); return; }
     if (e.code === 'KeyE' || e.code === 'Space') { e.preventDefault(); if (!e.repeat) interact(); return; }
     if (e.key === 'Enter') {
       e.preventDefault();
@@ -1375,6 +1429,7 @@
     peersStep(dt);
     if (NPC) NPC.step(dt, S.t, { calm: reduce.matches, px: S.p.x, py: S.p.y, onScreen: (x, y) => onScreen(x, y, 4) });
     camera(dt);
+    musicMood(now);
     live.tick(now);
     if (!document.hidden && !S.appOpen && !fly(now)) {
       areaName();

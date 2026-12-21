@@ -46,6 +46,8 @@ var PixelIcons = (function () {
     horn: ['............', '.........r..', '.......rrr..', '.....rrwrr..', 'zz.rrrwwrr.y', 'zzrrrwwwrr.Y', 'zzrrrwwwrr.Y', 'zz.rrrwwrr.y', '.....rrwrr..', '.......rrr..', '.........r..', '............'],
     hush: ['............', '.wwwwwwwwww.', 'wwwwwwwwwwww', 'wwwrwwwwrwww', 'wwwwrwwrwwww', 'wwwwwrrwwwww', 'wwwwwrrwwwww', 'wwwwrwwrwwww', 'wwwrwwwwrwww', '.wwwwwwwwww.', '..ww........', '.w..........'],
     pause: ['............', '.bbbbbbbbbb.', 'bbbbbbbbbbbb', 'bbbwwbbwwbbb', 'bbbwwbbwwbbb', 'bbbwwbbwwbbb', 'bbbwwbbwwbbb', 'bbbwwbbwwbbb', 'bbbwwbbwwbbb', 'bbbbbbbbbbbb', '.bbbbbbbbbb.', '............'],
+    sound: ['............', '.....z......', '....zz...a..', '...zXz.a..a.', 'zzzXXz..a.a.', 'zXXXXz..a..a', 'zXXXXz..a..a', 'zzzXXz..a.a.', '...zXz.a..a.', '....zz...a..', '.....z......', '............'],
+    mute: ['............', '.....z......', '....zz......', '...zXz......', 'zzzXXz.r...r', 'zXXXXz..r.r.', 'zXXXXz...r..', 'zzzXXz..r.r.', '...zXz.r...r', '....zz......', '.....z......', '............'],
     dotGreen: ['............', '............', '....gggg....', '...gwwggg...', '..gwgggggg..', '..gggggggg..', '..ggggggge..', '..ggggggee..', '...ggggee...', '....eeee....', '............', '............'],
     dotYellow: ['............', '............', '....yyyy....', '...yYYyyy...', '..yYyyyyyy..', '..yyyyyyyy..', '..yyyyyyyO..', '..yyyyyyOO..', '...yyyyOO...', '....OOOO....', '............', '............'],
     thought: ['............', '...ww..ww...', '..wwwwwwww..', '.wwwwwwwwww.', 'wwwwwwwwwwww', 'wwwwwwwwwwww', '.wwwwwwwwww.', '..ww.ww.ww..', '............', '..ww........', '..ww........', 'w...........'],

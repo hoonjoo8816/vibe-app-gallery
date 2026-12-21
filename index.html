@@ -55,6 +55,7 @@
     <button type="button" class="pbtn sky" id="findBtn" aria-keyshortcuts="F"><i class="pi pi-search" aria-hidden="true"></i><span class="lbl">가판대 찾기</span></button>
     <a class="pbtn yellow to-upload" href="upload.html"><i class="pi pi-tent" aria-hidden="true"></i><span class="lbl">내 가판대 세우기</span></a>
     <button type="button" class="pbtn" id="helpBtn"><i class="pi pi-question" aria-hidden="true"></i><span class="lbl">도움말</span></button>
+    <button type="button" class="pbtn snd" id="musicBtn" aria-pressed="true" aria-label="배경음 끄기" aria-keyshortcuts="M" title="배경음 (M)" hidden><i class="pi pi-sound" aria-hidden="true"></i></button>
     <button type="button" class="pbtn me" id="meBtn" aria-label="내 캐릭터 바꾸기"><span id="meIcon"></span></button>
   </nav>
 </header>
@@ -122,7 +123,7 @@
 
 <button type="button" class="prompt" id="prompt" hidden><kbd aria-hidden="true">E</kbd><span id="promptText" aria-live="polite"></span></button>
 
-<p class="hint" id="hint">이동 <kbd>←↑↓→</kbd>/<kbd>WASD</kbd> · 달리기 <kbd>Shift</kbd> · 살펴보기 <kbd>E</kbd> <kbd>Space</kbd> · 말하기 <kbd>Enter</kbd> · 찾기 <kbd>F</kbd> · 표정 <kbd>1</kbd>~<kbd>6</kbd> · 땅을 눌러도 걸어가요</p>
+<p class="hint" id="hint">이동 <kbd>←↑↓→</kbd>/<kbd>WASD</kbd> · 달리기 <kbd>Shift</kbd> · 살펴보기 <kbd>E</kbd> <kbd>Space</kbd> · 말하기 <kbd>Enter</kbd> · 찾기 <kbd>F</kbd> · 표정 <kbd>1</kbd>~<kbd>6</kbd> · 음악 <kbd>M</kbd> · 땅을 눌러도 걸어가요</p>
 
 <div class="pad" id="pad" aria-hidden="true">
   <button type="button" data-dir="up" tabindex="-1">▲</button>
@@ -265,6 +266,13 @@
       <li><b><i class="pi pi-balloon" aria-hidden="true"></i> 풍선 아저씨</b>: 풍선 수레 옆에 있어요. 말을 걸면 풍선을 줘요.</li>
       <li><b><i class="pi pi-flag" aria-hidden="true"></i> 꼬마 탐험대</b>와 방문객들도 가판대와 놀이기구를 구경하고 있어요. 이 친구들은 내 화면에만 보이는 놀이공원 손님이에요.</li>
     </ul>
+    <h3 id="musicHelp"><i class="pi pi-sound" aria-hidden="true"></i> 배경음</h3>
+    <ul>
+      <li>위쪽 스피커 단추나 <kbd>M</kbd>으로 켜고 꺼요. 정한 것은 이 기기에만 기억돼요.</li>
+      <li>광장 무대 가까이 가면 솜사탕즈 공연 음악으로 바뀌어요. 친구 앱을 써 보는 동안에는 잠깐 멈춰요.</li>
+      <li>음악은 이 놀이공원을 위해 새로 지은 곡이에요. 교실에서는 이어폰을 쓰거나 작게 들어요.</li>
+    </ul>
+    <label class="vol-row" for="musicVol">크기 <input type="range" id="musicVol" min="0" max="100" step="5" value="50"> <output id="musicVolOut">50</output></label>
     <h3><i class="pi pi-buoy" aria-hidden="true"></i> 걱정되는 앱</h3>
     <p>앱 화면의 「알리기」로 선생님께 알려 주세요. 알림이 모이면 확인할 때까지 가판대가 잠시 닫혀요.</p>
     <h3><i class="pi pi-star" aria-hidden="true"></i> 선생님</h3>
@@ -308,6 +316,7 @@
   </div>
 </dialog>
 
+<script src="music.js"></script>
 <script src="park.js"></script>
 </body>
 </html>

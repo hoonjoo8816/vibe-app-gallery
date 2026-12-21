@@ -531,3 +531,14 @@ body.keyboard #chat.open { bottom: calc(var(--keyboard,0px) + 8px); }
 body.keyboard #chat.open .emotes { display: none; }
 body.keyboard #chat.open .log { min-height: 0; flex: 1 1 48px; }
 body.keyboard #chat.open .say { flex: none; }
+
+/* ───────── 배경음 ───────── */
+.pbtn.snd { width: 44px; padding: 0; background: #d9f3ff; }
+.pbtn.snd[aria-pressed="false"] { background: #ece7f3; }
+.vol-row { display: flex; align-items: center; gap: 10px; margin: 2px 0 10px; font: 14px/1.4 var(--pix); }
+.vol-row input { flex: 1; max-width: 240px; accent-color: #ff6f9c; }
+.vol-row output { min-width: 2.5em; text-align: right; }
+@media (max-width: 420px) {
+  .tools { gap: 4px; }
+  .tools .pbtn { width: 36px; min-height: 38px; }
+}
