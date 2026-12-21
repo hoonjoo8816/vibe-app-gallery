@@ -369,12 +369,12 @@
     // 친구들과 나: 이름표, 말풍선, 표정
     const now = performance.now();
     const people = [];
-    S.peers.forEach((p) => people.push({ id: p.id, nick: p.nick, x: p.rx, y: p.ry, st: p.st, me: false }));
-    people.push({ id: S.myId || 'me', nick: S.me.nick, x: S.p.x, y: S.p.y, st: S.appOpen ? 1 : 0, me: true });
+    S.peers.forEach((p) => people.push({ id: p.id, nick: p.nick, x: p.rx, y: p.ry, st: p.st, tch: p.tch, me: false }));
+    people.push({ id: S.myId || 'me', nick: S.me.nick, x: S.p.x, y: S.p.y, st: S.appOpen ? 1 : 0, tch: S.teacher, me: true });
     people.forEach((p) => {
       if (!onScreen(p.x, p.y)) return;
       const x = sx(p.x);
-      plate(x, sy(p.y + 2), p.nick, { size: SZ.name(), icon: p.st ? 'game' : '', bg: p.me ? '#ffcf33' : '#ffffff', bold: p.me });
+      plate(x, sy(p.y + 2), p.nick, { size: SZ.name(), icon: p.tch ? 'star' : p.st ? 'game' : '', bg: p.me ? '#ffcf33' : p.tch ? '#ffc4d7' : '#ffffff', bold: p.me || p.tch });
       const b = S.bubbles.get(p.id);
       let top = sy(p.y - 24);
       if (b && b.until > now && !S.chatHidden) top = bubble(x, top, b.text, { lines: 3 }).y - dp(2);
@@ -773,7 +773,8 @@
 
   function logLine(nick, text, kind, icon) {
     const log = $('#log');
-    log.append(el('li', { class: kind || '' }, nick ? el('b', { text: nick }) : null, nick ? ' ' : null, el('span', { text: text }), icon ? [' ', PI.el(icon)] : null));
+    const tch = /(^| )tch( |$)/.test(kind || '');
+    log.append(el('li', { class: kind || '' }, tch ? [PI.el(/(^| )ann( |$)/.test(kind) ? 'horn' : 'star'), ' '] : null, nick ? el('b', { text: nick }) : null, nick ? ' ' : null, el('span', { text: text }), icon ? [' ', PI.el(icon)] : null));
     while (log.children.length > 60) log.firstChild.remove();
     log.scrollTop = log.scrollHeight;
   }
@@ -822,6 +823,11 @@
     // off: 선생님이 시트에서 「함께 보기」를 끈 상태. 1분마다 시트 설정을 다시 보고(settings) 켜지면 다시 잇는다.
     let ws = null, tries = 0, timer = 0, pinger = 0, lastSent = 0, sentMoving = false, hiddenAt = 0, started = false, off = false;
     const OFF_WHY = '선생님이 「함께 보기」를 쉬게 했어요.', CHAT_OFF = '선생님이 대화를 잠시 쉬게 했어요.';
+    // 대화 켬/끔: 시트의 「대화」(sheetChat)와 선생님 모드의 「대화 멈추기」(pauseUntil)를 함께 본다
+    let sheetChat = true, pauseUntil = 0, pauseTimer = 0, annTimer = 0;
+    const TEACH_KEY = 'vg:teach';
+    const teachCode = () => { try { return sessionStorage.getItem(TEACH_KEY) || ''; } catch (e) { return ''; } };
+    const hhmm = (ms) => { const d = new Date(Date.now() + ms); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
     function url() {
       if (!LIVE) return '';
       if (/^wss?:\/\//.test(LIVE)) return LIVE;
@@ -859,6 +865,7 @@
         clearInterval(pinger);
         ws = null; S.myId = null; S.peers.clear();
         chatUi(false);
+        teacherUi(false);
         if (e.code === 4001) off = true;
         if (off) { solo(OFF_WHY); return; }
         if (e.code === 4002) { solo('놀이공원이 가득 찼어요. 조금 뒤 다시 들어와 주세요.'); return; }
@@ -888,30 +895,170 @@
         S.peers.clear();
         (m.peers || []).forEach(addPeer);
         S.bubbles.delete('me'); S.emos.delete('me');
-        chatUi(m.chat, '지금은 대화를 쉬고 있어요.');
+        S.teacher = false;
+        sheetChat = m.chat !== false;
+        setPause(m.pause);
+        chatApply(false, '지금은 대화를 쉬고 있어요.', 0, true);
         count();
         S.force = true;
-      } else if (m.t === 'join') { addPeer(m.p); count(); logLine('', m.p.nick + ' 님이 놀러 왔어요', 'note', 'wave'); }
-      else if (m.t === 'left') { const p = S.peers.get(m.id); S.peers.delete(m.id); count(); if (p) logLine('', p.nick + ' 님이 나갔어요', 'note'); }
+        if (teachCode()) send({ t: 'teach', code: teachCode() });   // 선생님 모드였으면 다시 켠다
+      } else if (m.t === 'join') { addPeer(m.p); count(); logLine('', m.p.nick + ' 님이 놀러 왔어요', 'note', 'wave'); tpRender(); }
+      else if (m.t === 'left') { const p = S.peers.get(m.id); S.peers.delete(m.id); count(); if (p) logLine('', p.nick + ' 님이 나갔어요', 'note'); tpRender(); }
       else if (m.t === 'mvs') { for (const r of m.p || []) { const p = S.peers.get(r[0]); if (p) { p.x = r[1]; p.y = r[2]; p.dir = r[3]; p.m = r[4]; p.at = now; } } }
       else if (m.t === 'mv') { const p = S.peers.get(m.id); if (p) { p.x = m.x; p.y = m.y; p.dir = m.d; p.m = m.m; p.at = now; } }
       else if (m.t === 'st') { const p = S.peers.get(m.id); if (p) p.st = m.s; }
-      else if (m.t === 'me') { const p = S.peers.get(m.p.id); if (p) Object.assign(p, { nick: m.p.nick, av: m.p.av, col: m.p.col }); else if (m.p.id === S.myId) S.me.nick = m.p.nick; }
+      else if (m.t === 'me') {
+        const p = S.peers.get(m.p.id);
+        if (p) {
+          if (m.p.tch && !p.tch) logLine('', m.p.nick + ' 님은 선생님이에요', 'note tch');
+          Object.assign(p, { nick: m.p.nick, av: m.p.av, col: m.p.col, tch: m.p.tch ? 1 : 0 });
+        } else if (m.p.id === S.myId) S.me.nick = m.p.nick;
+        tpRender();
+      }
       else if (m.t === 'emo') S.emos.set(m.id === S.myId ? S.myId : m.id, { e: m.e, until: now + 2200 });
       else if (m.t === 'say') {
         const mine = m.id === S.myId, p = S.peers.get(m.id);
         const nick = mine ? S.me.nick : p ? p.nick : '?';
         S.bubbles.set(m.id, { text: m.text, until: now + 6500 });
-        logLine(nick, m.text, mine ? 'mine' : '');
+        logLine(nick, m.text, (mine ? 'mine' : '') + ((mine ? S.teacher : p && p.tch) ? ' tch' : ''));
       } else if (m.t === 'note') logLine('', m.why, 'note');
-      else if (m.t === 'cfg') chatSet(m.chat);
+      else if (m.t === 'cfg') { sheetChat = m.chat !== false; const was = pauseUntil; setPause(m.pause); chatApply(true, null, was); tpState(); }
+      else if (m.t === 'teach') teachAnswer(m);
+      else if (m.t === 'tstate') { setPause(m.pause); S.tMuted = m.muted || []; tpState(); tpRender(); }
+      else if (m.t === 'ann') showAnn(m.nick, m.text);
+      else if (m.t === 'gather') gather(m.nick);
     }
     function chatSet(on) {
-      on = on !== false;
-      if (!S.myId || on === S.chatOk) return;
-      chatUi(on, CHAT_OFF);
-      logLine('', on ? '다시 대화할 수 있어요.' : CHAT_OFF, 'note');
+      sheetChat = on !== false;
+      chatApply(true);
     }
+    function setPause(ms) {
+      ms = Number(ms) || 0;
+      pauseUntil = ms > 0 ? Date.now() + ms : 0;
+      clearTimeout(pauseTimer);
+      if (ms > 0) pauseTimer = setTimeout(() => { chatApply(true); tpState(); }, ms + 300);
+    }
+    // 지금 말할 수 있는지 화면에 맞춘다. say면 바뀐 것을 대화 기록에도 남긴다.
+    // force: 들어올 때처럼 지금 값과 같아도 화면을 다시 맞춘다
+    function chatApply(say, sheetWhy, wasPause, force) {
+      if (!S.myId) return;
+      const paused = pauseUntil > Date.now() && !S.teacher;
+      const on = sheetChat && !paused;
+      const why = !sheetChat ? (sheetWhy || CHAT_OFF) : '선생님이 대화를 잠시 멈췄어요. ' + hhmm(pauseUntil - Date.now()) + '에 다시 열려요.';
+      if (force) { chatUi(on, why); return; }
+      if (on === S.chatOk) { if (!on) $('#chatOff').textContent = why; return; }
+      chatUi(on, why);
+      if (!say) return;
+      if (on) logLine('', wasPause && !S.teacher ? '선생님이 대화를 다시 열었어요.' : '다시 대화할 수 있어요.', 'note');
+      else logLine('', why, 'note');
+    }
+
+    /* ── 선생님 모드 ── */
+    function teachAnswer(m) {
+      if (m.ok) {
+        const first = !S.teacher;
+        teacherUi(true);
+        setPause(m.pause);
+        S.tMuted = m.muted || [];
+        tpState(); tpRender();
+        chatApply(false);
+        try { sessionStorage.setItem(TEACH_KEY, S.teachTry || teachCode()); } catch (e) { /* 저장 안 됨 */ }
+        S.teachTry = '';
+        if ($('#teachDlg').open) $('#teachDlg').close();
+        if (first) toast('선생님 모드가 켜졌어요. 이름표에 별이 붙어요.', 'star');
+        return;
+      }
+      if (m.off) { try { sessionStorage.removeItem(TEACH_KEY); } catch (e) { /* 없음 */ } teacherUi(false); chatApply(false); toast('선생님 모드를 껐어요.', 'star'); return; }
+      const auto = !S.teachTry;
+      S.teachTry = '';
+      $('#teachGo').disabled = false;
+      if (auto) { try { sessionStorage.removeItem(TEACH_KEY); } catch (e) { /* 없음 */ } return; }
+      const msg = $('#teachMsg');
+      msg.textContent = m.why || '선생님 코드를 확인하지 못했어요.';
+      msg.className = 'teach-msg bad';
+    }
+    function teacherUi(on) {
+      S.teacher = !!on;
+      $('#teachPanel').hidden = !on;
+      document.body.classList.toggle('teaching', !!on);
+    }
+    function tpState() {
+      if (!S.teacher) return;
+      const paused = pauseUntil > Date.now();
+      $('#pauseLbl').textContent = paused ? '대화 다시 열기' : '대화 멈추기';
+      $('#pauseBtn').classList.toggle('yellow', paused);
+      $('#pauseMin').disabled = paused;
+      $('#pauseState').textContent = paused ? '학생 대화를 ' + hhmm(pauseUntil - Date.now()) + '까지 멈췄어요.' : '';
+    }
+    function tpRender() {
+      if (!S.teacher) return;
+      const muted = {};
+      (S.tMuted || []).forEach((r) => { muted[r.nick] = Date.now() + r.left; });
+      const kids = Array.from(S.peers.values()).filter((p) => !p.tch).sort((a, b) => a.nick.localeCompare(b.nick, 'ko'));
+      $('#tpCount').textContent = String(kids.length);
+      $('#tpList').replaceChildren(...(kids.length ? kids.map((p) => {
+        const until = muted[p.nick] || 0, on = until > Date.now();
+        return el('li', { class: on ? 'muted' : '' }, el('span', { text: p.nick }),
+          el('button', { type: 'button', class: 'pbtn small' + (on ? ' yellow' : ''), text: on ? '풀기 (' + hhmm(until - Date.now()) + '까지)' : '10분 쉬기',
+            onclick: () => send({ t: 'mute', id: p.id, min: on ? 0 : 10 }) }));
+      }) : [el('li', { class: 'empty', text: '지금 접속한 친구가 없어요.' })]));
+    }
+    function showAnn(nick, text) {
+      $('#annBy').textContent = nick ? nick + ' 선생님' : '선생님';
+      $('#annMsg').textContent = text;
+      const bar = $('#annBar');
+      bar.hidden = false;
+      bar.classList.remove('pop'); void bar.offsetWidth; bar.classList.add('pop');
+      logLine(nick, '[공지] ' + text, 'ann tch');
+      clearTimeout(annTimer);
+      annTimer = setTimeout(() => { bar.hidden = true; }, 20000);
+    }
+    $('#annClose').addEventListener('click', () => { $('#annBar').hidden = true; clearTimeout(annTimer); });
+    // 무대 앞으로 모으기: 열린 창을 닫고 무대 앞 빈 곳으로 옮긴다
+    function gather(nick) {
+      $$('dialog[open]').forEach((d) => d.close());
+      const ST = W.STAGE;
+      const want = tileOf(ST.cx + (Math.random() * 2 - 1) * ST.w * 0.45, ST.front + T * (2.5 + Math.random() * 2.5));
+      const t = nearestFree(want.x, want.y);
+      if (t) teleport(t.x * T + T / 2, t.y * T + 3 + T / 2, 3);
+      toast((nick ? nick + ' 선생님이' : '선생님이') + ' 무대 앞으로 모두 불렀어요.', 'mic');
+      logLine('', '선생님이 무대 앞으로 모두 불렀어요.', 'note tch');
+    }
+    $('#teachOpen').addEventListener('click', () => {
+      if ($('#helpDlg').open) $('#helpDlg').close();
+      if (!S.myId) { toast('친구들과 연결된 뒤에 쓸 수 있어요.'); return; }
+      if (S.teacher) { $('#teachPanel').hidden = false; tpFold(false); return; }
+      $('#teachMsg').textContent = ''; $('#teachMsg').className = 'teach-msg';
+      $('#teachGo').disabled = false;
+      openDialog($('#teachDlg'));
+      $('#teachCode').focus();
+    });
+    $('#teachForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const code = $('#teachCode').value.trim();
+      if (!code) { $('#teachCode').focus(); return; }
+      if (!send({ t: 'teach', code })) { $('#teachMsg').textContent = '친구들과 연결된 뒤에 다시 해 주세요.'; return; }
+      S.teachTry = code;
+      $('#teachGo').disabled = true;
+      $('#teachMsg').textContent = '확인하는 중…'; $('#teachMsg').className = 'teach-msg';
+      $('#teachCode').value = '';
+    });
+    $('#annForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const text = $('#annText').value.trim();
+      if (!text) return;
+      if (send({ t: 'ann', text })) $('#annText').value = '';
+    });
+    $('#gatherBtn').addEventListener('click', () => send({ t: 'gather' }));
+    $('#pauseBtn').addEventListener('click', () => send({ t: 'pause', min: pauseUntil > Date.now() ? 0 : Number($('#pauseMin').value) || 10 }));
+    $('#unteachBtn').addEventListener('click', () => send({ t: 'unteach' }));
+    function tpFold(fold) {
+      $('#tpBody').hidden = fold;
+      $('#tpFold').textContent = fold ? '펴기' : '접기';
+      $('#tpFold').setAttribute('aria-expanded', String(!fold));
+    }
+    $('#tpFold').addEventListener('click', () => tpFold(!$('#tpBody').hidden));
+    ['#annText', '#teachCode'].forEach((q) => $(q).addEventListener('keydown', (e) => e.stopPropagation()));
     // 시트의 「대화」·「함께 보기」 값(list 응답)을 화면에 맞춘다.
     function settings(r) {
       if (!started || !r || !url()) return;
@@ -926,7 +1073,7 @@
       } else if (S.myId) chatSet(r.chat);
     }
     function addPeer(p) {
-      S.peers.set(p.id, { id: p.id, nick: p.nick, av: p.av, col: p.col, x: p.x, y: p.y, rx: p.x, ry: p.y, dir: p.d, st: p.st || 0, m: 0, at: 0, walk: 0, moving: false });
+      S.peers.set(p.id, { id: p.id, nick: p.nick, av: p.av, col: p.col, x: p.x, y: p.y, rx: p.x, ry: p.y, dir: p.d, st: p.st || 0, tch: p.tch ? 1 : 0, m: 0, at: 0, walk: 0, moving: false });
     }
     function tick(now) {
       if (!S.myId) return;

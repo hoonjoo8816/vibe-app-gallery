@@ -371,3 +371,77 @@ dialog.appdlg[open] { display: flex; }
 #parkName.loading::after { content: '가판대 불러오는 중…'; margin-left: 8px; font-size: .72em; opacity: .8; animation: wait 1.2s steps(2) infinite; }
 @keyframes wait { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { #parkName.loading::after { animation: none; } }
+
+/* ───────── 선생님 모드 ───────── */
+
+/* 공지 띠: 화면 위 가운데 */
+.ann-bar {
+  position: fixed; top: 70px; left: 50%; transform: translateX(-50%); z-index: 7;
+  width: min(620px, calc(100vw - 24px));
+  display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px;
+  background: #ffe36b; border: 3px solid var(--ink); border-radius: 12px; box-shadow: 0 4px 0 var(--ink);
+}
+.ann-bar[hidden] { display: none; }
+.ann-bar.pop { animation: pop .3s cubic-bezier(.3, 1.5, .5, 1); }
+.ann-bar > .pi { width: 28px; height: 28px; flex: none; }
+.ann-bar p { flex: 1; margin: 0; font: 15px/1.5 var(--pix); word-break: keep-all; overflow-wrap: anywhere; }
+.ann-bar b { color: var(--pink-d); }
+.ann-bar .x { flex: none; }
+.ann-bar:not([hidden]) ~ .notice { top: 140px; }
+.ann-bar:not([hidden]) ~ .toast { top: 140px; }
+.ann-bar:not([hidden]) ~ .notice:not([hidden]) ~ .toast { top: 206px; }
+
+/* 선생님 판: 작은 지도 아래 오른쪽 */
+.tpanel {
+  position: fixed; right: 14px; top: 196px; z-index: 4;
+  width: min(280px, calc(100vw - 28px)); max-height: calc(100dvh - 260px); overflow: auto;
+  padding: 8px 10px 10px; background: rgba(255, 246, 228, .97);
+  border: 3px solid var(--ink); border-radius: 12px; box-shadow: 0 4px 0 var(--ink);
+}
+.tpanel[hidden] { display: none; }
+.tp-head { display: flex; align-items: center; justify-content: space-between; font: 13px var(--pix); }
+.tp-body { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.tp-body[hidden] { display: none; }
+.tp-row { display: flex; gap: 6px; align-items: center; }
+.tp-row input, .tp-row select, .teach input {
+  flex: 1; min-width: 0; height: 34px; padding: 0 8px;
+  font: 13px var(--pix); color: var(--ink); background: #fff; border: 2px solid var(--ink); border-radius: 8px;
+}
+.tp-row select { flex: none; width: 74px; }
+.tp-row .pbtn { flex: none; }
+.tp-row #gatherBtn { flex: 1; }
+.tp-state { margin: -4px 0 0; font: 12px var(--pix); color: var(--pink-d); }
+.tp-state:empty { display: none; }
+.tp-people summary { cursor: pointer; font: 13px var(--pix); }
+.tp-people ul { list-style: none; margin: 6px 0 0; padding: 0; max-height: 210px; overflow: auto; }
+.tp-people li { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 3px 0; font: 13px var(--pix); border-bottom: 1px dashed #d8c9a8; }
+.tp-people li.muted span { color: #7a6d93; text-decoration: line-through; }
+.tp-people li.empty { color: #7a6d93; border: 0; }
+#unteachBtn { align-self: flex-end; }
+
+/* 코드 창 */
+.teach .dlg-body { display: flex; flex-direction: column; gap: 10px; }
+.teach .dlg-body p { margin: 0; }
+.teach input { flex: none; height: 42px; font-size: 16px; letter-spacing: .08em; text-transform: uppercase; }
+.teach .pbtn { align-self: flex-end; }
+.teach-msg { min-height: 1.5em; font: 13px var(--pix); color: var(--ink-2); }
+.teach-msg.bad { color: #c7304a; }
+
+/* 대화 기록의 선생님 줄 */
+.log li.tch b { color: #c7304a; }
+.log li.ann { background: #fff2a8; border-radius: 4px; padding: 0 3px; }
+.log li .pi { vertical-align: -2px; }
+
+/* 좁은 화면에서는 이름판·상태 줄이 두 줄이 되므로 그 아래에 띄운다 */
+@media (max-width: 1100px) {
+  .ann-bar { top: 110px; }
+  .ann-bar:not([hidden]) ~ .notice, .ann-bar:not([hidden]) ~ .toast { top: 182px; }
+  .ann-bar:not([hidden]) ~ .notice:not([hidden]) ~ .toast { top: 248px; }
+}
+@media (max-width: 760px) {
+  .ann-bar { top: 104px; }
+  .ann-bar p { font-size: 13px; }
+  .ann-bar:not([hidden]) ~ .notice, .ann-bar:not([hidden]) ~ .toast { top: 178px; }
+  .tpanel { top: 110px; right: 8px; }
+  body.teaching .mini-box { display: none; }
+}
