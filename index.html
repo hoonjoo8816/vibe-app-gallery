@@ -2,95 +2,198 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#8fd3ff">
-<title>바이브코딩 전시관</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&amp;display=swap">
+<meta name="theme-color" content="#3f9a4f">
+<title>바이브코딩 놀이공원</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="gallery.css">
+<link rel="stylesheet" href="park.css">
 <script src="config.js"></script>
 <script src="checks.js"></script>
-<script src="gallery.js"></script>
+<script src="world.js"></script>
 </head>
-<body class="p-index">
-<div class="sky" aria-hidden="true"><i class="cloud c1"></i><i class="cloud c2"></i><i class="cloud c3"></i></div>
-<header class="hero" id="hero">
-  <div class="balloons" aria-hidden="true">
-    <i class="balloon" style="--x:3%;--y:10%;--d:16;--s:1;--t:6s;--c:var(--pink)"><b></b></i>
-    <i class="balloon" style="--x:44%;--y:4%;--d:34;--s:.75;--t:7.4s;--c:var(--yellow)"><b></b></i>
-    <i class="balloon" style="--x:93%;--y:8%;--d:24;--s:1.05;--t:8s;--c:var(--mint)"><b></b></i>
-    <i class="balloon b-wide" style="--x:56%;--y:66%;--d:42;--s:.7;--t:6.6s;--c:var(--purple)"><b></b></i>
-    <i class="balloon b-wide" style="--x:63%;--y:22%;--d:28;--s:.85;--t:7.8s;--c:var(--blue)"><b></b></i>
-    <i class="balloon" style="--x:96%;--y:60%;--d:20;--s:.72;--t:9s;--c:var(--pink)"><b></b></i>
+<body>
+<canvas id="view" tabindex="0" aria-label="놀이공원 지도. 방향키나 WASD로 걸어 다니고, 가판대 앞에서 E나 스페이스를 눌러 살펴봐요. 가판대 목록은 「가판대 찾기」(F)에서도 볼 수 있어요." aria-describedby="hint"></canvas>
+
+<header class="hud-top">
+  <div class="brand">
+    <h1 class="plate" id="parkName">🎡 바이브코딩 놀이공원</h1>
+    <p class="who" id="who" data-kind="solo" role="status">🙂 혼자 둘러보는 중</p>
+    <button type="button" class="pbtn small" id="retry" hidden>다시 연결</button>
   </div>
-  <div class="wrap hero-in">
-    <div class="hero-text">
-      <p class="kick"><span aria-hidden="true">🎟️</span> 학생들이 말로 만든 웹앱</p>
-      <h1 id="siteTitle" class="title3d">우리 학교 바이브코딩 전시관</h1>
-      <p class="lead">친구가 만든 앱에 직접 타 보고, 좋았던 점에 응원 스티커를 붙여 주세요.</p>
-      <div class="hero-actions">
-        <a class="btn yellow big" href="upload.html" id="uploadBtn"><span aria-hidden="true">🎈</span> 내 앱 올리기</a>
-        <span class="stat" id="stat"></span>
-      </div>
-      <ul class="legend" aria-label="응원 스티커 종류">
-        <li><span aria-hidden="true" style="--c:#fff1b8">💡</span> 아이디어가 좋아요</li>
-        <li><span aria-hidden="true" style="--c:#c9f7e8">🛠️</span> 진짜 쓸모 있어요</li>
-        <li><span aria-hidden="true" style="--c:#ffd9e4">🎨</span> 디자인이 멋져요</li>
-      </ul>
-    </div>
-    <div class="ferris" id="ferris" aria-hidden="true">
-      <svg class="ferris-legs" viewBox="0 0 100 118" aria-hidden="true">
-        <path d="M50 50 L17 113 M50 50 L83 113 M30 88 L70 88" stroke="#1b1f3b" stroke-width="3.6" stroke-linecap="round" fill="none"/>
-        <path d="M50 50 L17 113 M50 50 L83 113 M30 88 L70 88" stroke="#8f5bff" stroke-width="1.3" stroke-linecap="round" fill="none"/>
-        <rect x="5" y="111.5" width="90" height="5.5" rx="2.75" fill="#1b1f3b"/>
-      </svg>
-      <div class="wheel">
-        <svg class="wheel-art" viewBox="-110 -110 220 220" aria-hidden="true">
-          <circle r="97" fill="rgba(255,255,255,.3)"/>
-          <g stroke="#1b1f3b" stroke-width="2.4"><line y2="-97" transform="rotate(0)"/><line y2="-97" transform="rotate(45)"/><line y2="-97" transform="rotate(90)"/><line y2="-97" transform="rotate(135)"/><line y2="-97" transform="rotate(180)"/><line y2="-97" transform="rotate(225)"/><line y2="-97" transform="rotate(270)"/><line y2="-97" transform="rotate(315)"/></g>
-          <g stroke="#1b1f3b" stroke-width="1.1" opacity=".45"><line y2="-97" transform="rotate(22.5)"/><line y2="-97" transform="rotate(67.5)"/><line y2="-97" transform="rotate(112.5)"/><line y2="-97" transform="rotate(157.5)"/><line y2="-97" transform="rotate(202.5)"/><line y2="-97" transform="rotate(247.5)"/><line y2="-97" transform="rotate(292.5)"/><line y2="-97" transform="rotate(337.5)"/></g>
-          <circle r="62" fill="none" stroke="#1b1f3b" stroke-width="3"/>
-          <circle r="62" fill="none" stroke="#2fd6a6" stroke-width="1.2"/>
-          <circle r="97" fill="none" stroke="#1b1f3b" stroke-width="7"/>
-          <circle r="97" fill="none" stroke="#ff5c8a" stroke-width="2.6"/>
-          <g class="bulbs"><circle class="bulb" cy="-97" r="3.6" transform="rotate(0.0)"/><circle class="bulb" cy="-97" r="3.6" transform="rotate(22.5)"/><circle class="bulb" cy="-97" r="3.6" transform="rotate(45.0)"/><circle class="bulb" cy="-97" r="3.6" transform="rotate(67.5)"/><circle class="bulb" cy="-97" r="3.6" transform="rotate(90.0)"/><circle class="bulb" cy="-97" r="3.6" transform="rotate(112.5)"/><circle class="bulb" cy="-97" r="3.6" transform="rotate(135.0)"/><circle class="bulb" cy="-97" r="3.6" transform="rotate(157.5)"/><circle class="bulb" cy="-97" r="3.6" transform="rotate(180.0)"/><circle class="bulb" cy="-97" r="3.6" transform="rotate(202.5)"/><circle class="bulb" cy="-97" r="3.6" transform="rotate(225.0)"/><circle class="bulb" cy="-97" r="3.6" transform="rotate(247.5)"/><circle class="bulb" cy="-97" r="3.6" transform="rotate(270.0)"/><circle class="bulb" cy="-97" r="3.6" transform="rotate(292.5)"/><circle class="bulb" cy="-97" r="3.6" transform="rotate(315.0)"/><circle class="bulb" cy="-97" r="3.6" transform="rotate(337.5)"/></g>
-          <circle r="15" fill="#ffd23f" stroke="#1b1f3b" stroke-width="4"/>
-          <circle r="5" fill="#1b1f3b"/>
-        </svg>
-      <div class="seat" style="--i:0;--c:var(--pink)"><div class="seat-in"><span class="gondola"><span class="g-emoji">📅</span></span></div></div>
-      <div class="seat" style="--i:1;--c:var(--yellow)"><div class="seat-in"><span class="gondola"><span class="g-emoji">🎮</span></span></div></div>
-      <div class="seat" style="--i:2;--c:var(--mint)"><div class="seat-in"><span class="gondola"><span class="g-emoji">🎵</span></span></div></div>
-      <div class="seat" style="--i:3;--c:var(--blue)"><div class="seat-in"><span class="gondola"><span class="g-emoji">🧪</span></span></div></div>
-      <div class="seat" style="--i:4;--c:var(--purple)"><div class="seat-in"><span class="gondola"><span class="g-emoji">🌱</span></span></div></div>
-      <div class="seat" style="--i:5;--c:var(--pink)"><div class="seat-in"><span class="gondola"><span class="g-emoji">💡</span></span></div></div>
-      <div class="seat" style="--i:6;--c:var(--yellow)"><div class="seat-in"><span class="gondola"><span class="g-emoji">🐾</span></span></div></div>
-      <div class="seat" style="--i:7;--c:var(--mint)"><div class="seat-in"><span class="gondola"><span class="g-emoji">🌦️</span></span></div></div>
-      </div>
-    </div>
-  </div>
+  <nav class="tools" aria-label="놀이공원 도구">
+    <button type="button" class="pbtn sky" id="findBtn" aria-keyshortcuts="F"><span aria-hidden="true">🔍</span><span class="lbl">가판대 찾기</span></button>
+    <a class="pbtn yellow to-upload" href="upload.html"><span aria-hidden="true">🎪</span><span class="lbl">내 가판대 세우기</span></a>
+    <button type="button" class="pbtn" id="helpBtn"><span aria-hidden="true">❓</span><span class="lbl">도움말</span></button>
+    <button type="button" class="pbtn me" id="meBtn" aria-label="내 캐릭터 바꾸기"><span id="meIcon"></span></button>
+  </nav>
 </header>
-<div class="marquee" id="marquee" hidden><div class="marquee-track" id="marqueeTrack"></div></div>
-<main class="wrap" id="main">
-  <div class="tools" id="tools">
-    <input type="search" id="q" placeholder="앱 이름·닉네임·소개로 찾기" aria-label="앱 찾기">
-    <div class="chips" id="classes" role="group" aria-label="반 고르기"></div>
-    <div class="seg" role="group" aria-label="보는 순서">
-      <button type="button" data-order="shuffle" aria-pressed="true">섞어 보기</button>
-      <button type="button" data-order="new" aria-pressed="false">새로 올라온 순</button>
+
+<p class="notice" id="notice" hidden></p>
+<p class="toast" id="toast" role="status" hidden></p>
+
+<div class="mini-box">
+  <canvas id="mini" width="132" height="100" aria-label="작은 지도. 누르면 그곳으로 걸어가요." role="img"></canvas>
+</div>
+
+<section class="chat" id="chat" aria-label="대화" hidden>
+  <div class="chat-head">
+    <b>💬 대화</b>
+    <button type="button" class="link" id="chatHide" aria-pressed="false">말풍선 숨기기</button>
+  </div>
+  <ul class="log" id="log" aria-live="polite"></ul>
+  <p class="chat-off" id="chatOff" hidden>지금은 대화를 쉬고 있어요.</p>
+  <form class="say" id="sayForm" autocomplete="off">
+    <label class="sr" for="say">말하기</label>
+    <input id="say" maxlength="40" placeholder="Enter로 말하기 (40자)" enterkeyhint="send">
+    <button type="submit" class="pbtn mint small">보내기</button>
+  </form>
+  <div class="emotes" id="emotes" role="group" aria-label="표정 보내기"></div>
+</section>
+
+<button type="button" class="prompt" id="prompt" hidden><kbd aria-hidden="true">E</kbd><span id="promptText" aria-live="polite"></span></button>
+
+<p class="hint" id="hint">이동 <kbd>←↑↓→</kbd>/<kbd>WASD</kbd> · 달리기 <kbd>Shift</kbd> · 살펴보기 <kbd>E</kbd> <kbd>Space</kbd> · 말하기 <kbd>Enter</kbd> · 찾기 <kbd>F</kbd> · 표정 <kbd>1</kbd>~<kbd>6</kbd> · 땅을 눌러도 걸어가요</p>
+
+<div class="pad" id="pad" aria-hidden="true">
+  <button type="button" data-dir="up" tabindex="-1">▲</button>
+  <button type="button" data-dir="left" tabindex="-1">◀</button>
+  <button type="button" data-dir="right" tabindex="-1">▶</button>
+  <button type="button" data-dir="down" tabindex="-1">▼</button>
+</div>
+<div class="touch-side">
+  <button type="button" class="pbtn round" id="chatToggle" aria-expanded="false" aria-controls="chat" aria-label="대화창 열기">💬</button>
+  <button type="button" class="act" id="act" aria-label="살펴보기">살펴<br>보기</button>
+</div>
+
+<!-- 가판대 -->
+<dialog class="pix stall" id="stallDlg" aria-labelledby="sTitle">
+  <div class="dlg-head">
+    <span class="zone" id="sZone"></span>
+    <button type="button" class="x" data-close aria-label="닫기">✕</button>
+  </div>
+  <div class="dlg-body">
+    <div class="s-top">
+      <span class="s-emoji" id="sEmoji" aria-hidden="true"></span>
+      <div>
+        <h2 id="sTitle"></h2>
+        <p class="by" id="sBy"></p>
+      </div>
+    </div>
+    <p class="shout" id="sShout"></p>
+    <div class="thumb" id="sThumb" hidden></div>
+    <p class="intro" id="sIntro"></p>
+    <div class="counts" id="sCounts" aria-label="받은 응원 스티커"></div>
+    <div class="dlg-actions">
+      <button type="button" class="pbtn pink big" id="sRun">▶ 앱 써 보기</button>
+      <a class="pbtn" id="sNew" target="_blank" rel="noopener">새 창으로 열기 ↗</a>
+      <a class="pbtn yellow big to-upload" id="sBuild" href="upload.html">🎪 이 자리에 가판대 세우기</a>
     </div>
   </div>
-  <p class="msg" id="msg" role="status"></p>
-  <div class="grid" id="grid"></div>
-</main>
-<footer class="foot">
-  <div class="wrap">
-    <p>학생 작품이에요. 앱에 실명·연락처 같은 개인정보를 입력하지 마세요. 걱정되는 앱은 앱 화면의 「알리기」로 알려 주세요.</p>
+</dialog>
+
+<!-- 앱 써 보기 -->
+<dialog class="pix appdlg" id="appDlg" aria-labelledby="appTitle">
+  <div class="dlg-head">
+    <h2 id="appTitle"></h2>
+    <button type="button" class="pbtn small" id="appClose" data-close>✕ 닫고 놀이공원으로</button>
   </div>
-</footer>
-<script>Gallery.index();</script>
+  <iframe id="appFrame" title="학생 앱" src="about:blank" allow="fullscreen"></iframe>
+</dialog>
+
+<!-- 가판대 찾기 -->
+<dialog class="pix find" id="findDlg" aria-labelledby="findTitle">
+  <div class="dlg-head">
+    <h2 id="findTitle">🔍 가판대 찾기</h2>
+    <button type="button" class="x" data-close aria-label="닫기">✕</button>
+  </div>
+  <div class="dlg-body">
+    <label class="sr" for="findQ">앱 이름·닉네임·소개로 찾기</label>
+    <input type="search" id="findQ" placeholder="앱 이름·닉네임·반·자리로 찾기" autocomplete="off">
+    <p class="find-msg" id="findMsg" role="status"></p>
+    <ul class="find-list" id="findList"></ul>
+  </div>
+</dialog>
+
+<!-- 내 캐릭터 -->
+<dialog class="pix me" id="meDlg" aria-labelledby="meTitle">
+  <form id="meForm" novalidate>
+    <div class="dlg-head">
+      <h2 id="meTitle">🎟️ 놀이공원 입장</h2>
+    </div>
+    <div class="dlg-body">
+      <div class="me-grid">
+        <canvas id="mePreview" width="88" height="112" aria-hidden="true"></canvas>
+        <div>
+          <p class="lab" id="animalLab">동물 친구</p>
+          <div class="animals" id="meAnimals" role="group" aria-labelledby="animalLab"></div>
+          <p class="lab" id="colorLab">옷 색</p>
+          <div class="colors" id="meColors" role="group" aria-labelledby="colorLab"></div>
+        </div>
+      </div>
+      <label class="lab" for="meNick">별명 <small>(실제 이름은 쓰지 않아요 · 10자)</small></label>
+      <input id="meNick" maxlength="10" autocomplete="off" required>
+      <p class="err" id="meErr" role="alert"></p>
+      <p class="fine">별명과 캐릭터는 이 기기에만 기억돼요. 대화는 저장되지 않아요.</p>
+      <div class="dlg-actions"><button type="submit" class="pbtn pink big" id="meGo">입장하기 🎡</button></div>
+    </div>
+  </form>
+</dialog>
+
+<!-- 접수처 -->
+<dialog class="pix booth" id="boothDlg" aria-labelledby="boothTitle">
+  <div class="dlg-head">
+    <h2 id="boothTitle">🎪 가판대 접수처</h2>
+    <button type="button" class="x" data-close aria-label="닫기">✕</button>
+  </div>
+  <div class="dlg-body">
+    <p class="npc"><b>토끼 안내원</b> 어서 오세요! 만든 웹앱을 가판대에 올려 친구들에게 보여 줄 수 있어요.</p>
+    <ol class="how">
+      <li>AI와 만든 <b>HTML 파일</b> 하나를 골라요.</li>
+      <li>앱 이름, 소개, 만든 이유, 사용법을 적어요.</li>
+      <li>가판대를 지킬 <b>동물 친구</b>와 <b>말풍선</b>을 정해요.</li>
+      <li>놀이공원 지도에서 <b>빈 자리</b>를 골라요.</li>
+    </ol>
+    <p class="fine">자동 점검을 통과하면 바로 가판대가 서요. 앱에 실명·연락처를 넣지 마세요.</p>
+    <div class="dlg-actions">
+      <a class="pbtn yellow big to-upload" href="upload.html">🎪 가판대 세우러 가기</a>
+      <a class="pbtn" href="upload.html#edit">🛠️ 내 가판대 고치기</a>
+    </div>
+  </div>
+</dialog>
+
+<!-- 도움말 -->
+<dialog class="pix help" id="helpDlg" aria-labelledby="helpTitle">
+  <div class="dlg-head">
+    <h2 id="helpTitle">📋 놀이공원 안내판</h2>
+    <button type="button" class="x" data-close aria-label="닫기">✕</button>
+  </div>
+  <div class="dlg-body">
+    <h3>🕹️ 걸어 다니기</h3>
+    <ul>
+      <li>방향키나 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>로 걸어요. <kbd>Shift</kbd>를 누르면 달려요.</li>
+      <li>땅이나 작은 지도를 누르면 그곳까지 알아서 걸어가요.</li>
+      <li>휴대폰은 화면 아래 방향 단추를 써요.</li>
+    </ul>
+    <h3>🎪 가판대 구경</h3>
+    <ul>
+      <li>가판대 앞에서 <kbd>E</kbd>나 <kbd>Space</kbd>를 누르거나 가판대를 눌러요.</li>
+      <li>「앱 써 보기」로 친구 앱을 써 보고, 좋았던 점에 응원 스티커 💡🛠️🎨를 붙여 주세요.</li>
+      <li>「가판대 찾기」(<kbd>F</kbd>)에서 이름으로 찾아 바로 갈 수 있어요.</li>
+    </ul>
+    <h3>💬 함께 놀기</h3>
+    <ul>
+      <li>친구들도 접속하면 캐릭터가 보이고, <kbd>Enter</kbd>로 말할 수 있어요(40자).</li>
+      <li>거친 말은 가려지고, 전화번호·이메일·주소(링크)는 보낼 수 없어요. 너무 빨리 말하면 잠깐 쉬어요.</li>
+      <li>숫자 <kbd>1</kbd>~<kbd>6</kbd>으로 표정을 보내요. 대화는 저장되지 않아요.</li>
+    </ul>
+    <h3>🛟 걱정되는 앱</h3>
+    <p>앱 화면의 「알리기」로 선생님께 알려 주세요. 알림이 모이면 확인할 때까지 가판대가 잠시 닫혀요.</p>
+  </div>
+</dialog>
+
+<script src="park.js"></script>
 </body>
 </html>

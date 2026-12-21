@@ -1,4 +1,4 @@
-/* 바이브코딩 전시관 공통 스크립트: 서버 연결, 학생 앱 실행 칸, 카드, 세 페이지의 동작 */
+/* 바이브코딩 놀이공원 공통 스크립트: 서버 연결, 학생 앱 실행 칸, 앱 보기·올리기 화면의 동작 (놀이공원 지도 화면은 park.js) */
 (function () {
   'use strict';
 
@@ -58,111 +58,15 @@
     return d;
   }
 
-  function shuffle(list) {
-    const a = list.slice(), r = crypto.getRandomValues(new Uint32Array(a.length));
-    for (let i = a.length - 1; i > 0; i--) { const j = r[i] % (i + 1); const t = a[i]; a[i] = a[j]; a[j] = t; }
-    return a;
-  }
-
-  const isNew = (a) => a.at && Date.now() - a.at < 3 * 24 * 3600 * 1000;
   const fmtCode = (c) => String(c).replace(/^(.{4})(.{4})$/, '$1-$2');
 
   /* ───────── 놀이공원 효과 (동작 줄이기 설정이면 모두 건너뜀) ───────── */
 
   const FX = (function () {
     const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-    const fine = matchMedia('(hover: hover) and (pointer: fine)');
     const calm = () => reduce.matches;
     const CANDY = ['#ff5c8a', '#ffd23f', '#2fd6a6', '#4d6bff', '#8f5bff'];
     document.addEventListener('visibilitychange', () => document.documentElement.classList.toggle('paused', document.hidden));
-
-    // 제목 글자를 하나씩 나눠 떨어지고 출렁이게 한다. 화면 읽기 프로그램은 aria-label의 온전한 제목을 읽는다.
-    function title(h, text) {
-      h.setAttribute('aria-label', text);
-      let i = 0;
-      const parts = [];
-      text.split(/\s+/).filter(Boolean).forEach((word, wi) => {
-        if (wi) parts.push(' ');
-        parts.push(el('span', { class: 'w', 'aria-hidden': 'true' }, Array.from(word).map((ch) => el('span', { class: 'ch', style: '--i:' + (i++), text: ch }))));
-      });
-      h.replaceChildren(...parts);
-    }
-
-    // 마우스를 따라 풍선이 깊이별로 다르게 움직인다
-    function parallax(box) {
-      if (calm() || !fine.matches || !box) return;
-      let raf = 0, x = 0, y = 0;
-      window.addEventListener('pointermove', (e) => {
-        x = e.clientX / innerWidth * 2 - 1;
-        y = e.clientY / innerHeight * 2 - 1;
-        if (!raf) raf = requestAnimationFrame(() => { raf = 0; box.style.setProperty('--mx', x.toFixed(3)); box.style.setProperty('--my', y.toFixed(3)); });
-      }, { passive: true });
-    }
-
-    // 화면 밖으로 나간 꾸밈은 멈춘다
-    function watch(node) {
-      if (!node || !('IntersectionObserver' in window)) return;
-      new IntersectionObserver((ents) => ents.forEach((en) => node.classList.toggle('off', !en.isIntersecting))).observe(node);
-    }
-
-    // 카드가 마우스를 따라 3D로 기울고 빛이 반사된다
-    function tilt(grid) {
-      if (calm() || !fine.matches) return;
-      let cur = null, raf = 0, ev = null;
-      const reset = (c) => { c.classList.remove('tilt'); c.style.removeProperty('--rx'); c.style.removeProperty('--ry'); };
-      grid.addEventListener('pointermove', (e) => { ev = e; if (!raf) raf = requestAnimationFrame(apply); });
-      grid.addEventListener('pointerleave', () => { if (cur) reset(cur); cur = null; });
-      function apply() {
-        raf = 0;
-        const c = ev && ev.target.closest ? ev.target.closest('a.card') : null;
-        if (c !== cur) { if (cur) reset(cur); cur = c; }
-        if (!c) return;
-        const r = c.getBoundingClientRect();
-        const px = Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width));
-        const py = Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height));
-        c.classList.add('tilt');
-        c.style.setProperty('--ry', ((px - 0.5) * 14).toFixed(2) + 'deg');
-        c.style.setProperty('--rx', ((0.5 - py) * 12).toFixed(2) + 'deg');
-        c.style.setProperty('--gx', (px * 100).toFixed(1) + '%');
-        c.style.setProperty('--gy', (py * 100).toFixed(1) + '%');
-      }
-    }
-
-    // 스크롤하면 카드가 하나씩 튀어 오른다
-    let io = null;
-    function reveal(grid, cards) {
-      if (calm() || !('IntersectionObserver' in window)) return;
-      grid.classList.add('js-reveal');
-      if (io) io.disconnect();
-      else io = new IntersectionObserver((ents) => {
-        let k = 0;
-        ents.forEach((en) => {
-          if (!en.isIntersecting) return;
-          en.target.style.setProperty('--delay', Math.min(k++, 8) * 60 + 'ms');
-          en.target.classList.add('in');
-          io.unobserve(en.target);
-        });
-      }, { rootMargin: '0px 0px -40px 0px' });
-      cards.forEach((c) => io.observe(c));
-    }
-
-    // 누른 카드의 그림이 앱 화면으로 커지며 이어지도록 이름을 붙인다(View Transitions, 지원하는 브라우저만)
-    function morph(card, scope) {
-      $$('.thumb', scope).forEach((t) => { t.style.viewTransitionName = ''; });
-      const t = $('.thumb', card);
-      if (t) t.style.viewTransitionName = 'app-hero';
-    }
-
-    function countUp(node, apps, stickers) {
-      const put = (a, b) => { node.textContent = '앱 ' + a + '개 · 스티커 ' + b + '장'; };
-      if (calm()) return put(apps, stickers);
-      const t0 = performance.now();
-      (function step(t) {
-        const k = Math.min(1, (t - t0) / 900), e = 1 - Math.pow(1 - k, 3);
-        put(Math.round(apps * e), Math.round(stickers * e));
-        if (k < 1) requestAnimationFrame(step);
-      })(t0);
-    }
 
     function roll(n) {
       if (calm()) return;
@@ -214,7 +118,7 @@
       })(t0);
     }
 
-    return { calm: calm, title: title, parallax: parallax, watch: watch, tilt: tilt, reveal: reveal, morph: morph, countUp: countUp, roll: roll, burst: burst, confetti: confetti };
+    return { calm: calm, roll: roll, burst: burst, confetti: confetti };
   })();
 
   // 서버 주소(config.js)가 비어 있을 때 보여 주는 「곧 개장해요」 간판
@@ -223,7 +127,7 @@
       el('div', { class: 'soon-sign' },
         el('div', { class: 'soon-emoji', 'aria-hidden': 'true', text: '🎪' }),
         el('h2', { text: '곧 개장해요!' }),
-        el('p', { text: '전시관 문을 열 준비를 하고 있어요. 선생님이 연결을 마치면 여기에서 친구들의 앱을 만날 수 있어요.' }),
+        el('p', { text: '놀이공원 문을 열 준비를 하고 있어요. 선생님이 연결을 마치면 여기에서 친구들의 앱을 만날 수 있어요.' }),
         extra || null));
   }
 
@@ -240,7 +144,7 @@
   /* ───────── 서버 연결 ───────── */
 
   async function call(url, opts) {
-    if (!API) return { ok: false, setup: true, why: '아직 전시관 서버가 연결되지 않았어요. 선생님께 알려 주세요.' };
+    if (!API) return { ok: false, setup: true, why: '아직 놀이공원 서버가 연결되지 않았어요. 선생님께 알려 주세요.' };
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), 30000);
     try {
@@ -248,7 +152,7 @@
       const j = await res.json();
       return j && typeof j === 'object' ? j : { ok: false, why: '서버 답을 읽지 못했어요.' };
     } catch (e) {
-      return { ok: false, net: true, why: '전시관 서버와 연결이 잘 안 돼요. 잠시 뒤 다시 해 주세요.' };
+      return { ok: false, net: true, why: '놀이공원 서버와 연결이 잘 안 돼요. 잠시 뒤 다시 해 주세요.' };
     } finally {
       clearTimeout(timer);
     }
@@ -324,184 +228,23 @@
     return f;
   }
 
-  /* ───────── 카드 ───────── */
-
-  function setThumb(thumb, data) {
-    if (!/^data:image\/jpeg;base64,/.test(data || '')) return;
-    let img = $('img', thumb);
-    if (!img) { img = el('img', { alt: '' }); thumb.prepend(img); }
-    img.src = data;
-    thumb.classList.add('has-img');
-  }
-
-  function card(a, opts) {
-    opts = opts || {};
-    const thumb = el('div', { class: 'thumb', style: '--bg:' + (C.COLORS[a.color] || C.COLORS.blue) },
-      el('div', { class: 'face' }, el('span', { class: 'emoji', 'aria-hidden': 'true', text: a.emoji || '💡' }), el('span', { class: 'face-title', text: a.title || '앱 이름' })));
-    if (opts.thumb) setThumb(thumb, opts.thumb);
-    if (isNew(a)) thumb.append(el('span', { class: 'badge', text: '새 앱' }));
-    const counts = el('div', { class: 'counts' }, STICKERS.map((s) => el('span', { class: 'count', title: s.label, 'aria-label': s.label + ' ' + ((a.counts && a.counts[s.kind]) || 0) + '장', text: s.emoji + ' ' + ((a.counts && a.counts[s.kind]) || 0) })),
-      a.id ? el('span', { class: 'ticket-no', 'aria-hidden': 'true', text: 'No.' + a.id }) : null);
-    const body = el('div', { class: 'body' },
-      el('h2', { text: a.title || '앱 이름' }),
-      el('p', { class: 'by', text: (a.nick || '닉네임') + (a.cls ? ' · ' + a.cls : '') }),
-      el('p', { class: 'intro', text: a.intro || '한 줄 소개' }),
-      counts);
-    const link = opts.link !== false;
-    return el(link ? 'a' : 'div', { class: 'card', href: link ? 'app.html?id=' + encodeURIComponent(a.id) : null, 'data-id': a.id || null }, thumb, body);
-  }
-
-  function thumbLoader(byId) {
-    const queue = new Set();
-    let running = 0, timer = 0;
-    const key = (a) => 'vg:t:' + a.id + ':' + a.ver;
-    const paint = (id, d) => $$('.card[data-id="' + CSS.escape(id) + '"] .thumb').forEach((t) => setThumb(t, d));
-    function want(id) {
-      const a = byId[id];
-      if (!a || !a.thumb) return;
-      let hit = null;
-      try { hit = sessionStorage.getItem(key(a)); } catch (e) { /* 저장 안 됨 */ }
-      if (hit) return paint(id, hit);
-      queue.add(id);
-      clearTimeout(timer);
-      timer = setTimeout(pump, 60);
-    }
-    async function pump() {
-      if (running >= 2 || !queue.size) return;
-      const ids = Array.from(queue).slice(0, 12);
-      ids.forEach((i) => queue.delete(i));
-      running++;
-      const r = await get({ a: 'thumbs', ids: ids.join(',') });
-      running--;
-      if (r.ok && r.thumbs) {
-        Object.keys(r.thumbs).forEach((id) => {
-          try { sessionStorage.setItem(key(byId[id]), r.thumbs[id]); } catch (e) { /* 가득 참 */ }
-          paint(id, r.thumbs[id]);
-        });
-      }
-      pump();
-    }
-    const io = 'IntersectionObserver' in window ? new IntersectionObserver((ents) => {
-      ents.forEach((en) => { if (en.isIntersecting) { io.unobserve(en.target); want(en.target.dataset.id); } });
-    }, { rootMargin: '400px' }) : null;
-    return { observe: (cards) => cards.forEach((c) => (io ? io.observe(c) : want(c.dataset.id))) };
-  }
-
-  /* ───────── 전시관 (index.html) ───────── */
-
-  const RIDERS = ['📅', '🎮', '🎵', '🧪', '🌱', '💡', '🐾', '🌦️'];
-
-  // 관람차 칸에 새로 올라온 앱을 태운다. 앱이 모자란 칸에는 기본 이모지가 탄다.
-  function fillFerris(box, apps) {
-    let links = 0;
-    $$('.seat-in', box).forEach((seat, i) => {
-      const a = apps[i];
-      if (a) links++;
-      seat.replaceChildren(a
-        ? el('a', { class: 'gondola', href: 'app.html?id=' + encodeURIComponent(a.id), 'aria-label': a.title + ' 타러 가기' },
-          el('span', { class: 'g-emoji', 'aria-hidden': 'true', text: a.emoji || '💡' }), el('span', { class: 'tip', 'aria-hidden': 'true', text: a.title }))
-        : el('span', { class: 'gondola', 'aria-hidden': 'true' }, el('span', { class: 'g-emoji', text: RIDERS[i % RIDERS.length] })));
-    });
-    if (links) {
-      box.removeAttribute('aria-hidden');
-      box.setAttribute('role', 'group');
-      box.setAttribute('aria-label', '새로 올라온 앱 관람차');
-    }
-  }
-
-  // 새로 도착 띠: 같은 묶음을 두 번 이어 붙여 끊김 없이 흐르게 한다
-  function fillMarquee(box, apps) {
-    if (!apps.length) return;
-    const track = $('.marquee-track', box);
-    const item = (a, quiet) => el('a', { class: 'mq-item', href: 'app.html?id=' + encodeURIComponent(a.id), tabindex: quiet ? '-1' : null, 'aria-hidden': quiet ? 'true' : null },
-      el('span', { 'aria-hidden': 'true', text: (a.emoji || '💡') + ' ' }), el('b', { text: a.title }), ' · ' + a.nick);
-    const group = el('div', { class: 'mq-group' }, el('span', { class: 'mq-label', text: '🎉 새로 도착' }), apps.map((a) => item(a)));
-    track.replaceChildren(group);
-    box.hidden = false;
-    if (FX.calm()) return;
-    for (let k = 0; k < 8 && group.scrollWidth < box.clientWidth + 160; k++) apps.forEach((a) => group.append(item(a, true)));
-    const copy = group.cloneNode(true);
-    copy.setAttribute('aria-hidden', 'true');
-    $$('a', copy).forEach((x) => x.setAttribute('tabindex', '-1'));
-    track.append(copy);
-    track.style.setProperty('--dur', Math.max(18, Math.round(group.scrollWidth / 70)) + 's');
-    FX.watch(box);
-  }
-
-  async function index() {
-    const grid = $('#grid'), msg = $('#msg'), hero = $('#hero'), head = $('#siteTitle');
-    FX.title(head, head.textContent.trim());
-    FX.parallax(hero);
-    FX.watch(hero);
-    if (!API) {
-      $('#tools').hidden = true;
-      grid.before(closedSign());
-      return;
-    }
-    msg.textContent = '전시관을 불러오고 있어요…';
-    const res = await get({ a: 'list' });
-    if (!res.ok) { msg.textContent = res.why; msg.classList.add('bad'); return; }
-    if (res.title) {
-      if (res.title !== head.getAttribute('aria-label')) FX.title(head, res.title);
-      document.title = res.title;
-    }
-    const total = res.apps.reduce((n, a) => n + a.counts.idea + a.counts.useful + a.counts.design, 0);
-    FX.countUp($('#stat'), res.apps.length, total);
-    if (!res.upload) { const b = $('#uploadBtn'); b.textContent = '올리기 쉬는 중'; b.classList.add('off'); }
-    const latest = res.apps.slice().sort((x, y) => (y.at || 0) - (x.at || 0)).slice(0, 8);
-    fillFerris($('#ferris'), latest);
-    fillMarquee($('#marquee'), latest);
-
-    const byId = {};
-    res.apps.forEach((a) => { byId[a.id] = a; });
-    const lists = { shuffle: shuffle(res.apps), new: res.apps.slice() };
-    const state = { order: 'shuffle', cls: '', q: '' };
-    const loader = thumbLoader(byId);
-
-    const chips = $('#classes');
-    const chip = (value, label) => el('button', { type: 'button', 'aria-pressed': String(state.cls === value), 'data-cls': value, text: label });
-    if (res.classes.length > 1) chips.append(chip('', '전체'), ...res.classes.map((c) => chip(c, c)));
-    chips.addEventListener('click', (e) => {
-      const b = e.target.closest('button');
-      if (!b) return;
-      state.cls = b.dataset.cls;
-      $$('button', chips).forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-      render();
-    });
-    $$('[data-order]').forEach((b) => b.addEventListener('click', () => {
-      state.order = b.dataset.order;
-      $$('[data-order]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-      render();
-    }));
-    $('#q').addEventListener('input', (e) => { state.q = e.target.value.trim().toLowerCase(); render(); });
-    FX.tilt(grid);
-    grid.addEventListener('click', (e) => { const c = e.target.closest('a.card'); if (c) FX.morph(c, grid); });
-    // 뒤로 가기로 돌아온 뒤에는 화면 전환 이름을 지운다(다음 카드와 겹치지 않게)
-    window.addEventListener('pageshow', () => setTimeout(() => $$('.thumb', grid).forEach((t) => { t.style.viewTransitionName = ''; }), 800));
-
-    function render() {
-      const shown = lists[state.order].filter((a) => (!state.cls || a.cls === state.cls) &&
-        (!state.q || (a.title + ' ' + a.nick + ' ' + a.intro).toLowerCase().indexOf(state.q) >= 0));
-      const cards = shown.map((a) => card(a));
-      grid.replaceChildren.apply(grid, cards);
-      FX.reveal(grid, cards);
-      loader.observe(cards);
-      msg.classList.remove('bad');
-      if (!res.apps.length) msg.textContent = '아직 올라온 앱이 없어요. 첫 번째 앱을 올려 보세요!';
-      else if (!shown.length) msg.textContent = '찾는 앱이 없어요. 다른 낱말로 찾아보세요.';
-      else msg.textContent = '';
-    }
-    render();
-  }
-
   /* ───────── 앱 보기 (app.html) ───────── */
 
   async function appPage() {
-    const id = (new URLSearchParams(location.search).get('id') || '').toLowerCase();
+    const q = new URLSearchParams(location.search);
+    const id = (q.get('id') || '').toLowerCase();
     const frame = $('#frame'), cheerMsg = $('#cheerMsg');
+    // 놀이공원 화면 안의 창으로 열리면(embed=1) 머리 부분을 줄이고, Esc로 창을 닫게 한다
+    const embed = q.get('embed') === '1' && window.parent !== window;
+    if (embed) {
+      document.body.classList.add('embed');
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && $('#report').hidden) window.parent.postMessage({ vg: 'close' }, location.origin);
+      });
+    }
     if (!API) {
       $('#title').textContent = '곧 개장해요';
-      frame.replaceChildren(closedSign(el('a', { class: 'btn', href: './', text: '전시관으로 돌아가기' })));
+      frame.replaceChildren(closedSign(el('a', { class: 'btn', href: './', text: '놀이공원으로 돌아가기' })));
       $('#cheer').hidden = true;
       $('#reportBtn').hidden = true;
       $('#full').hidden = true;
@@ -510,14 +253,15 @@
     const res = /^[a-z0-9]{6}$/.test(id) ? await get({ a: 'app', id: id }) : { ok: false, why: '앱 주소가 올바르지 않아요.' };
     if (!res.ok) {
       $('#title').textContent = '볼 수 없는 앱';
-      frame.replaceChildren(el('div', { class: 'empty' }, el('p', { text: res.why }), el('a', { class: 'btn', href: './', text: '전시관으로 돌아가기' })));
+      frame.replaceChildren(el('div', { class: 'empty' }, el('p', { text: res.why }), el('a', { class: 'btn', href: './', text: '놀이공원으로 돌아가기' })));
       $('#cheer').hidden = true;
       $('#reportBtn').hidden = true;
       $('#full').hidden = true;
       return;
     }
     const a = res.app;
-    document.title = a.title + ' | 바이브코딩 전시관';
+    document.title = a.title + ' | 바이브코딩 놀이공원';
+    if (a.spot) $('#back').href = './#spot=' + encodeURIComponent(a.spot);
     $('#title').textContent = a.title;
     $('#by').textContent = a.nick + ' · ' + a.cls;
     $('#intro').textContent = a.intro;
@@ -537,7 +281,7 @@
       $('#howtoPart').hidden = !howto;
       box.hidden = false;
       const set = (open) => { box.classList.toggle('closed', !open); btn.setAttribute('aria-expanded', String(open)); body.hidden = !open; };
-      set(narrow() ? false : !store.get('vg:guide-closed', false));
+      set(narrow() || embed ? false : !store.get('vg:guide-closed', false));
       btn.addEventListener('click', () => {
         const open = btn.getAttribute('aria-expanded') !== 'true';
         set(open);
@@ -692,15 +436,17 @@
   }
 
   const TEXT_FIELDS = ['intent', 'howto'];
-  const ALL_FIELDS = ['nick', 'title', 'intro', 'intent', 'howto'];
+  const ALL_FIELDS = ['nick', 'title', 'intro', 'shout', 'intent', 'howto'];
 
   function uploadPage() {
     if (!API) {
       ['.tabs', '#tab-new', '#tab-edit'].forEach((q) => { $(q).hidden = true; });
-      $('main').append(closedSign(el('a', { class: 'btn', href: './', text: '전시관으로 돌아가기' })));
+      $('main').append(closedSign(el('a', { class: 'btn', href: './', text: '놀이공원으로 돌아가기' })));
       return;
     }
-    const S = { mode: 'new', html: '', thumb: '', check: null, cls: '', code: '', target: null, busy: false, token: 0, emoji: C.EMOJIS[0], color: 'blue', touched: {} };
+    const W = window.ParkWorld;
+    const S = { mode: 'new', html: '', thumb: '', check: null, cls: '', code: '', target: null, busy: false, token: 0, emoji: C.EMOJIS[0], color: 'blue', touched: {},
+      avatar: Math.floor(Math.random() * C.AVATARS), spot: '', want: (new URLSearchParams(location.search).get('spot') || '').toUpperCase(), apps: [], taken: new Set(), mapReady: false };
     const form = $('#appForm'), sendBtn = $('#send'), sendMsg = $('#sendMsg');
 
     // 탭
@@ -763,11 +509,11 @@
       wrap.hidden = false;
       $('#preview').replaceChildren(appFrame(text, { title: '미리보기' }));
       const token = ++S.token;
-      $('#thumbNote').textContent = '카드 그림을 만드는 중이에요…';
+      $('#thumbNote').textContent = '가판대 창에 보일 앱 첫 화면 그림을 만드는 중이에요…';
       capture(text).then((v) => {
         if (token !== S.token) return;
         S.thumb = v;
-        $('#thumbNote').textContent = v ? '앱 첫 화면으로 카드 그림을 만들었어요.' : '카드 그림을 만들지 못해서 이모지 카드로 보여요.';
+        $('#thumbNote').textContent = v ? '앱 첫 화면 그림을 만들었어요. 가판대 창에 보여요.' : '첫 화면 그림을 만들지 못했어요. 가판대 창에는 이모지만 보여요.';
         drawCard();
       });
       drawCard();
@@ -787,33 +533,112 @@
           el('p', { text: 'AI에게 "이 부분을 지워 줘"라고 부탁하거나 메모장에서 그 줄을 지운 뒤 다시 골라 주세요.' })));
       } else if (r.hold.length) {
         out.append(el('div', { class: 'check hold' },
-          el('strong', { text: '올릴 수 있어요. 다만 선생님이 확인한 뒤 전시관에 보여요.' }),
+          el('strong', { text: '올릴 수 있어요. 다만 선생님이 확인한 뒤 가판대가 서요.' }),
           el('ul', null, r.hold.map((x) => el('li', { text: (x.line ? x.line + '번째 줄 · ' : '') + x.kind })))));
       } else {
-        out.append(el('div', { class: 'check good' }, el('strong', { text: '점검 통과! 올리면 바로 전시관에 보여요.' })));
+        out.append(el('div', { class: 'check good' }, el('strong', { text: '점검 통과! 올리면 바로 놀이공원에 가판대가 서요.' })));
       }
     }
 
-    // 3. 카드 꾸미기
-    const emojis = $('#emojis'), colors = $('#colors');
+    // 3. 가판대 꾸미기: 지킴이 동물, 가판대 색, 이모지 간판, 말풍선
+    const emojis = $('#emojis'), colors = $('#colors'), animals = $('#animals');
+    const COLOR_NAMES = { blue: '파랑', mint: '민트', orange: '주황', pink: '분홍', yellow: '노랑', purple: '보라' };
     C.EMOJIS.forEach((em) => emojis.append(el('button', { type: 'button', 'data-v': em, 'aria-label': '이모지 ' + em, text: em, onclick: () => { S.emoji = em; pickers(); drawCard(); validate(); } })));
-    Object.keys(C.COLORS).forEach((k) => colors.append(el('button', { type: 'button', 'data-v': k, 'aria-label': '카드 색 ' + k, style: '--c:' + C.COLORS[k], onclick: () => { S.color = k; pickers(); drawCard(); validate(); } })));
+    Object.keys(C.COLORS).forEach((k) => colors.append(el('button', { type: 'button', 'data-v': k, 'aria-label': '가판대 색 ' + (COLOR_NAMES[k] || k), style: '--c:' + (W.CANDY[k] || W.CANDY.blue).main, onclick: () => { S.color = k; pickers(); drawCard(); validate(); } })));
+    W.ANIMALS.forEach((an, i) => animals.append(el('button', { type: 'button', 'data-v': i, 'aria-label': an.name, onclick: () => { S.avatar = i; pickers(); drawCard(); validate(); } },
+      el('canvas', { width: 40, height: 50, 'aria-hidden': 'true' }), el('span', { text: an.name }))));
+    function sprite(cv, av, col, scale) {
+      const g = cv.getContext('2d'), a = W.avatar(av, col, 0, 0);
+      g.imageSmoothingEnabled = false;
+      g.clearRect(0, 0, cv.width, cv.height);
+      g.drawImage(a, Math.round((cv.width - a.width * scale) / 2), Math.round((cv.height - a.height * scale) / 2), a.width * scale, a.height * scale);
+    }
     function pickers() {
       $$('button', emojis).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === S.emoji)));
       $$('button', colors).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === S.color)));
+      $$('button', animals).forEach((b) => { b.setAttribute('aria-pressed', String(Number(b.dataset.v) === S.avatar)); sprite($('canvas', b), Number(b.dataset.v), S.color, 2); });
     }
     ALL_FIELDS.forEach((k) => $('#' + k).addEventListener('input', () => { drawCard(); validate(); }));
     // 설명 칸은 다 쓰고 나간 뒤(blur)나 10자를 넘긴 뒤에 「10자 이상」 안내를 보여 준다
-    TEXT_FIELDS.forEach((k) => $('#' + k).addEventListener('blur', () => { S.touched[k] = true; validate(); }));
+    TEXT_FIELDS.concat('shout').forEach((k) => $('#' + k).addEventListener('blur', () => { S.touched[k] = true; validate(); }));
     $('#agree').addEventListener('change', validate);
 
     function fields() {
-      return { nick: $('#nick').value, title: $('#title').value, intro: $('#intro').value, intent: $('#intent').value, howto: $('#howto').value, emoji: S.emoji, color: S.color };
+      return { nick: $('#nick').value, title: $('#title').value, intro: $('#intro').value, shout: $('#shout').value, intent: $('#intent').value, howto: $('#howto').value,
+        emoji: S.emoji, color: S.color, avatar: S.avatar, spot: S.spot };
     }
+    // 가판대 미리보기: 지도와 같은 픽셀 그림 위에 이모지 간판과 말풍선을 얹는다
     function drawCard() {
       const f = C.checkFields(fields()).clean;
-      $('#cardPreview').replaceChildren(card({ title: f.title, nick: f.nick, intro: f.intro, emoji: f.emoji, color: f.color, cls: S.mode === 'edit' && S.target ? S.target.cls : S.cls, counts: { idea: 0, useful: 0, design: 0 } }, { link: false, thumb: S.thumb }));
+      const cv = $('#stallCanvas'), g = cv.getContext('2d');
+      g.imageSmoothingEnabled = false;
+      g.fillStyle = '#93d46c'; g.fillRect(0, 0, cv.width, cv.height);
+      g.fillStyle = '#f7e8cb'; g.fillRect(0, 60, cv.width, cv.height - 60);
+      g.fillStyle = 'rgba(43,33,64,.18)'; g.fillRect(9, 58, 50, 3);
+      const art = W.stallArt(S.color, 'stall');
+      g.drawImage(art.back, 9, 11);
+      W.drawAvatar(g, 34, 46, S.avatar, S.color, 0, 0);
+      g.drawImage(art.front, 9, 11);
+      $('#stallEmoji').textContent = f.emoji;
+      $('#stallShout').textContent = f.shout || '말풍선에 쓸 말';
+      $('#stallShout').classList.toggle('empty', !f.shout);
+      $('#stallTitle').textContent = (f.title || '앱 이름') + ' · ' + (f.nick || '닉네임');
+      $('#stallSpot').textContent = S.spot ? zoneName(S.spot) + ' · ' + S.spot + ' 자리' : '자리는 5단계에서 골라요';
+      const n = C.cleanLine($('#shout').value).length;
+      $('#shoutCount').textContent = n + ' / ' + C.LIMIT.shout;
+      $('#shoutCount').classList.toggle('over', n > C.LIMIT.shout);
     }
+    const zoneName = (spot) => { const z = W.ZONES.find((x) => x.id === spot[0]); return z ? z.emoji + ' ' + z.name : ''; };
+
+    // 5. 자리 고르기: 지도 그림 + 구역별 자리 단추(단추가 진짜 고르는 곳, 지도는 위치를 보여 준다)
+    const zonesBox = $('#spotZones');
+    W.ZONES.forEach((z) => {
+      const grid = el('div', { class: 'spot-grid' });
+      C.SPOTS.filter((id) => id[0] === z.id).forEach((id) => grid.append(el('button', { type: 'button', class: 'spot', 'data-v': id, text: id, onclick: () => pickSpot(id) })));
+      zonesBox.append(el('fieldset', { class: 'zone-set', style: '--zc:' + z.col }, el('legend', { text: z.emoji + ' ' + z.id + ' ' + z.name }), grid));
+    });
+    const own = () => (S.mode === 'edit' && S.target ? S.target.spot : '');
+    const free = (id) => !S.taken.has(id) || id === own();
+    function pickSpot(id) {
+      if (!C.validSpot(id) || !free(id)) return;
+      S.spot = id;
+      paintSpots(); drawCard(); validate();
+    }
+    function paintSpots() {
+      $$('button.spot', zonesBox).forEach((b) => {
+        const id = b.dataset.v, ok = free(id), mine = id === S.spot;
+        b.disabled = !ok;
+        b.setAttribute('aria-pressed', String(mine));
+        b.classList.toggle('own', id === own() && !!own());
+        b.setAttribute('aria-label', id + (mine ? ' 고른 자리' : id === own() && own() ? ' 지금 내 자리' : ok ? ' 빈 자리' : ' 친구 가판대가 있어요'));
+      });
+      const pin = $('#spotPin'), s = W.SPOT[S.spot];
+      pin.hidden = !s;
+      if (s) { pin.style.left = (s.cx / (W.W * W.T) * 100) + '%'; pin.style.top = (s.y / (W.H * W.T) * 100) + '%'; }
+      $('#spotNow').textContent = S.spot ? zoneName(S.spot) + ' · ' + S.spot + ' 자리를 골랐어요.' : '아직 자리를 고르지 않았어요.';
+    }
+    async function loadMap() {
+      $('#spotNow').textContent = '놀이공원 지도를 불러오는 중이에요…';
+      const r = await get({ a: 'list' });
+      if (r.ok) { S.apps = r.apps || []; S.taken = new Set((r.taken || []).concat(S.apps.map((a) => a.spot)).filter(Boolean)); }
+      const mine = own();
+      const cv = $('#spotCanvas');
+      const snap = W.snapshot(S.apps.filter((a) => a.spot !== mine));
+      cv.width = snap.width; cv.height = snap.height;
+      cv.getContext('2d').drawImage(snap, 0, 0);
+      S.mapReady = true;
+      if (!S.spot && S.want && free(S.want)) S.spot = S.want;
+      if (S.want && S.taken.has(S.want) && S.want !== mine) $('#spotErr').textContent = S.want + ' 자리는 그사이 친구가 가판대를 세웠어요. 다른 빈 자리를 골라 주세요.';
+      paintSpots(); drawCard(); validate();
+    }
+    // 지도를 눌러도 가장 가까운 빈 자리를 고른다
+    $('#spotCanvas').addEventListener('click', (e) => {
+      const r = e.currentTarget.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width * W.W * W.T, y = (e.clientY - r.top) / r.height * W.H * W.T;
+      let best = '', bd = 1e9;
+      W.SPOTS.forEach((s) => { if (!free(s.id)) return; const d = Math.hypot(s.cx - x, s.y + 24 - y); if (d < bd) { bd = d; best = s.id; } });
+      if (best && bd < 60) pickSpot(best);
+    });
     function validate() {
       const errs = C.checkFields(fields()).errors;
       const problems = [];
@@ -826,6 +651,7 @@
         const text = long ? C.cleanText(value) : '';
         const show = value.trim() !== '' && (!long || S.touched[k] || text.length >= C.LIMIT.textMin);
         $('#' + k + 'Err').textContent = e && show ? e.msg : '';
+        if (k === 'shout') { $('#shoutErr').textContent = e && value.trim() && (S.touched.shout || C.cleanLine(value).length >= C.LIMIT.shoutMin) ? e.msg : ''; }
         input.setAttribute('aria-invalid', String(!!(e && show)));
         if (e) problems.push(e.msg);
         if (long) {
@@ -834,6 +660,8 @@
           cnt.classList.toggle('over', text.length > C.LIMIT[k] || (text && text.split('\n').length > C.LIMIT.textLines));
         }
       });
+      ['avatar', 'spot'].forEach((k) => { const e = errs.find((x) => x.field === k); if (e) problems.push(e.msg); });
+      if (S.spot) $('#spotErr').textContent = '';
       if (!$('#agree').checked) problems.push('공개 확인란에 체크해 주세요.');
       sendBtn.disabled = S.busy || problems.length > 0;
       if (!S.busy) { sendMsg.textContent = problems[0] || ''; sendMsg.className = 'msg'; }
@@ -844,9 +672,10 @@
       const edit = S.mode === 'edit';
       $('#fileStep').textContent = edit ? '새 앱 파일 (바꿀 때만)' : '앱 파일';
       $('#fileHint').textContent = edit ? '새 파일을 고르지 않으면 앱 내용은 그대로예요. 받은 스티커는 그대로 남아요.' : 'AI가 만들어 준 HTML 파일을 골라요. 바로 점검하고 미리 보여 줘요.';
-      sendBtn.textContent = edit ? '고친 내용 올리기' : '전시관에 올리기';
+      sendBtn.textContent = edit ? '고친 내용 올리기' : '가판대 세우기';
       $('#deleteBox').hidden = !edit;
       pickers(); drawCard(); validate();
+      loadMap();
     }
     function resetForm() {
       S.html = ''; S.thumb = ''; S.check = null; S.token++; S.target = null;
@@ -860,7 +689,8 @@
       $('#previewWrap').hidden = true;
       $('#preview').replaceChildren();
       $('#deleteConfirm').hidden = true;
-      S.emoji = C.EMOJIS[0]; S.color = 'blue';
+      S.emoji = C.EMOJIS[0]; S.color = 'blue'; S.spot = ''; S.avatar = Math.floor(Math.random() * C.AVATARS);
+      $('#spotErr').textContent = '';
     }
 
     // 올리기 / 고치기
@@ -878,6 +708,12 @@
       S.busy = false;
       if (!r.ok) {
         if (r.block) { S.check = { block: r.block, hold: [] }; renderCheck(); }
+        // 그사이 친구가 그 자리를 먼저 차지했으면 지도를 새로 그리고 다시 고르게 한다
+        if (r.taken) {
+          r.taken.forEach((id) => S.taken.add(id));
+          if (!free(S.spot)) { S.spot = ''; $('#spotErr').textContent = r.why; }
+          loadMap();
+        }
         validate();
         sendMsg.textContent = r.why;
         sendMsg.className = 'msg bad';
@@ -888,8 +724,8 @@
       store.set('vg:recent', recent.slice(0, 5));
       if (S.mode === 'edit') {
         const id = S.target.id;
-        showDone({ edited: true, id: id, status: r.status, hold: r.hold });
-      } else showDone({ id: r.id, status: r.status, hold: r.hold, editCode: r.editCode });
+        showDone({ edited: true, id: id, status: r.status, hold: r.hold, spot: r.spot || S.spot });
+      } else showDone({ id: r.id, status: r.status, hold: r.hold, editCode: r.editCode, spot: r.spot || S.spot });
     });
 
     function showDone(d) {
@@ -900,10 +736,10 @@
       done.hidden = false;
       $('#doneTitle').textContent = d.edited ? '고친 내용을 올렸어요! 🛠️' : '올렸어요! 🎉';
       const holdText = d.hold && d.hold.length ? ' (확인할 점: ' + d.hold.map((h) => h.kind).join(', ') + ')' : '';
-      $('#doneStatus').textContent = d.status === '공개' ? '전시관에 바로 보여요. 친구들에게 앱 번호를 알려 주세요.' :
-        d.status === '대기' ? '선생님이 확인한 뒤 전시관에 보여요.' + holdText : '지금은 숨겨져 있어요. 선생님께 여쭤보세요.';
+      $('#doneStatus').textContent = d.status === '공개' ? zoneName(d.spot) + ' ' + d.spot + ' 자리에 가판대가 섰어요. 친구들에게 자리를 알려 주세요.' :
+        d.status === '대기' ? '선생님이 확인한 뒤 ' + d.spot + ' 자리에 가판대가 서요.' + holdText : '지금은 숨겨져 있어요. 선생님께 여쭤보세요.';
       const link = $('#doneLink');
-      link.href = 'app.html?id=' + d.id;
+      link.href = './#spot=' + encodeURIComponent(d.spot);
       link.hidden = d.status !== '공개';
       $('#doneId').textContent = d.id;
       $('#codeBox').hidden = !d.editCode;
@@ -942,11 +778,14 @@
       if (!r.ok) { msg.textContent = r.why; msg.className = 'msg bad'; return; }
       resetForm();
       S.mode = 'edit';
-      S.target = { id: id, editCode: code, cls: r.app.cls };
+      S.target = { id: id, editCode: code, cls: r.app.cls, spot: C.validSpot(r.app.spot) ? r.app.spot : '' };
       $('#nick').value = r.app.nick; $('#title').value = r.app.title; $('#intro').value = r.app.intro;
       $('#intent').value = r.app.intent || ''; $('#howto').value = r.app.howto || '';
       S.emoji = C.EMOJIS.indexOf(r.app.emoji) >= 0 ? r.app.emoji : C.EMOJIS[0];
       S.color = C.COLORS[r.app.color] ? r.app.color : 'blue';
+      $('#shout').value = r.app.shout || '';
+      if (C.validAvatar(r.app.avatar)) S.avatar = Number(r.app.avatar);
+      S.spot = S.target.spot;
       msg.textContent = '찾았어요: ' + r.app.title + ' · ' + r.note;
       msg.className = 'msg good';
       showForm();
@@ -973,5 +812,5 @@
     window.addEventListener('hashchange', () => setTab(location.hash === '#edit' ? 'edit' : 'new'));
   }
 
-  window.Gallery = { index: index, app: appPage, upload: uploadPage, _buildDoc: buildDoc, _parseAppId: parseAppId };
+  window.Gallery = { app: appPage, upload: uploadPage, _buildDoc: buildDoc, _parseAppId: parseAppId };
 })();

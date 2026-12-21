@@ -12,8 +12,18 @@ var GalleryChecks = (function () {
     howto: 300,
     textMin: 10,
     textLines: 8,
+    shout: 20,
+    shoutMin: 2,
+    chat: 40,
     thumb: 200000
   };
+  // 놀이공원 가판대 자리: 구역 A~E, 구역마다 1~8번. 지도(world.js)도 같은 표를 쓴다.
+  var ZONES = 'ABCDE';
+  var PER_ZONE = 8;
+  var SPOTS = [];
+  for (var zi = 0; zi < ZONES.length; zi++) for (var zn = 1; zn <= PER_ZONE; zn++) SPOTS.push(ZONES.charAt(zi) + zn);
+  var AVATARS = 8;   // 동물 캐릭터 수(world.js의 그림 순서와 같다)
+  var LINK = /(?:https?:\/\/|www\.)\S|\b[a-z0-9\-]+\.(?:com|net|org|kr|io|me|gg|ly|app|dev|xyz)\b/i;
   var KINDS = ['idea', 'useful', 'design'];
   var REASONS = ['privacy', 'offensive', 'danger'];
   var EMOJIS = ['📅', '⏰', '📚', '✏️', '🍱', '🏃', '🎮', '🎵', '🧪', '🌱', '💡', '🗺️', '❤️', '🐾', '🧮', '🌦️'];
@@ -152,8 +162,8 @@ var GalleryChecks = (function () {
   }
 
   // 괜찮은 낱말(예: 시발점) 속에 든 경우는 건너뛰고 처음 나오는 자리를 찾는다.
-  function wordAt(lower, w) {
-    var from = 0, at;
+  function wordAt(lower, w, start) {
+    var from = start || 0, at;
     while ((at = lower.indexOf(w, from)) >= 0) {
       var ok = WORD_OK.some(function (o) {
         var k = o.indexOf(w);
@@ -254,12 +264,16 @@ var GalleryChecks = (function () {
   function checkFields(f, extraWords) {
     var errors = [];
     var nick = cleanLine(f.nick), title = cleanLine(f.title), intro = cleanLine(f.intro);
-    var intent = cleanText(f.intent), howto = cleanText(f.howto);
+    var intent = cleanText(f.intent), howto = cleanText(f.howto), shout = cleanLine(f.shout);
     if (!validNick(nick)) errors.push({ field: 'nick', msg: '닉네임은 한글·영문·숫자·_·- 로 10자까지 써요. 네 자리 이상 이어진 숫자는 빼 주세요.' });
     if (!title || title.length > LIMIT.title || CTRL.test(title)) errors.push({ field: 'title', msg: '앱 이름을 ' + LIMIT.title + '자 안으로 써 주세요.' });
     if (!intro || intro.length > LIMIT.intro || CTRL.test(intro)) errors.push({ field: 'intro', msg: '한 줄 소개를 ' + LIMIT.intro + '자 안으로 써 주세요.' });
     if (EMOJIS.indexOf(f.emoji) < 0) errors.push({ field: 'emoji', msg: '카드 이모지를 골라 주세요.' });
-    if (!Object.prototype.hasOwnProperty.call(COLORS, f.color)) errors.push({ field: 'color', msg: '카드 색을 골라 주세요.' });
+    if (!Object.prototype.hasOwnProperty.call(COLORS, f.color)) errors.push({ field: 'color', msg: '가판대 색을 골라 주세요.' });
+    if (!validAvatar(f.avatar)) errors.push({ field: 'avatar', msg: '가판대를 지킬 캐릭터를 골라 주세요.' });
+    if (!validSpot(f.spot)) errors.push({ field: 'spot', msg: '놀이공원 지도에서 가판대 자리를 골라 주세요.' });
+    if (shout.length < LIMIT.shoutMin || shout.length > LIMIT.shout || CTRL.test(shout)) errors.push({ field: 'shout', msg: '말풍선은 ' + LIMIT.shoutMin + '~' + LIMIT.shout + '자로 써 주세요.' });
+    else if (LINK.test(shout)) errors.push({ field: 'shout', msg: '말풍선에는 주소(링크)를 쓸 수 없어요.' });
     // [칸, 글, '…를', '…는', '…에']: 받침에 맞는 조사를 미리 적어 둔다
     [['intent', intent, '만든 이유를', '만든 이유는', '만든 이유에'], ['howto', howto, '사용법을', '사용법은', '사용법에']].forEach(function (p) {
       var max = LIMIT[p[0]];
@@ -268,14 +282,51 @@ var GalleryChecks = (function () {
       else if (p[1].split('\n').length > LIMIT.textLines) errors.push({ field: p[0], msg: p[3] + ' ' + LIMIT.textLines + '줄 안으로 써 주세요.' });
       else if (CTRL_TEXT.test(p[1])) errors.push({ field: p[0], msg: p[4] + ' 쓸 수 없는 글자가 있어요.' });
     });
-    [['nick', nick], ['title', title], ['intro', intro], ['intent', intent], ['howto', howto]].forEach(function (p) {
+    [['nick', nick], ['title', title], ['intro', intro], ['shout', shout], ['intent', intent], ['howto', howto]].forEach(function (p) {
       if (badWord(p[1], extraWords, true)) errors.push({ field: p[0], msg: '고운 말로 바꿔 주세요.' });
     });
-    [['title', title], ['intro', intro], ['intent', intent], ['howto', howto]].forEach(function (p) {
+    [['title', title], ['intro', intro], ['shout', shout], ['intent', intent], ['howto', howto]].forEach(function (p) {
       var kind = privacyHit(p[1]);
       if (kind) errors.push({ field: p[0], msg: kind + '처럼 보이는 내용이 있어요. 연락처·개인정보는 지워 주세요.' });
     });
-    return { errors: errors, clean: { nick: nick, title: title, intro: intro, intent: intent, howto: howto, emoji: f.emoji, color: f.color } };
+    return { errors: errors, clean: { nick: nick, title: title, intro: intro, intent: intent, howto: howto, emoji: f.emoji, color: f.color,
+      shout: shout, spot: validSpot(f.spot) ? f.spot : '', avatar: validAvatar(f.avatar) ? String(Number(f.avatar)) : '' } };
+  }
+
+  function validSpot(s) {
+    return typeof s === 'string' && SPOTS.indexOf(s) >= 0;
+  }
+
+  function validAvatar(v) {
+    var n = typeof v === 'number' ? v : (/^\d$/.test(String(v)) ? Number(v) : -1);
+    return n >= 0 && n < AVATARS && Math.floor(n) === n;
+  }
+
+  // 놀이공원 대화 한 줄: 개인정보·주소는 보내지 않고, 거친 말은 **로 가린다.
+  function cleanChat(text, extraWords) {
+    var s = cleanLine(text);
+    if (!s) return { ok: false, why: '' };
+    if (s.length > LIMIT.chat) return { ok: false, why: LIMIT.chat + '자 안으로 써 주세요.' };
+    if (CTRL.test(s)) return { ok: false, why: '쓸 수 없는 글자가 있어요.' };
+    if (privacyHit(s)) return { ok: false, why: '전화번호·이메일 같은 개인정보는 보낼 수 없어요.' };
+    if (LINK.test(s)) return { ok: false, why: '주소(링크)는 보낼 수 없어요.' };
+    var lower = s.toLowerCase(), out = s.split(''), list = wordList(extraWords);
+    list.forEach(function (w) {
+      var at = 0;
+      while ((at = wordAt(lower, w, at)) >= 0) {
+        for (var i = at; i < at + w.length; i++) out[i] = '*';
+        at += w.length;
+      }
+    });
+    var masked = out.join('');
+    if (badWord(masked, extraWords, true)) return { ok: false, why: '고운 말로 다시 써 주세요.' };
+    return { ok: true, text: masked };
+  }
+
+  // 놀이공원 손님 별명: 올리기 닉네임과 같은 규칙. 맞지 않으면 빈 글자를 돌려준다.
+  function cleanNick(s, extraWords) {
+    s = cleanLine(s);
+    return validNick(s) && !badWord(s, extraWords, true) ? s : '';
   }
 
   function validThumb(s) {
@@ -283,8 +334,8 @@ var GalleryChecks = (function () {
   }
 
   return {
-    LIMIT: LIMIT, KINDS: KINDS, REASONS: REASONS, EMOJIS: EMOJIS, COLORS: COLORS,
-    checkHtml: checkHtml, checkFields: checkFields, validNick: validNick, validThumb: validThumb,
-    cleanLine: cleanLine, cleanText: cleanText, utf8Bytes: utf8Bytes, badWord: badWord
+    LIMIT: LIMIT, KINDS: KINDS, REASONS: REASONS, EMOJIS: EMOJIS, COLORS: COLORS, ZONES: ZONES, PER_ZONE: PER_ZONE, SPOTS: SPOTS, AVATARS: AVATARS,
+    checkHtml: checkHtml, checkFields: checkFields, validNick: validNick, validThumb: validThumb, validSpot: validSpot, validAvatar: validAvatar,
+    cleanLine: cleanLine, cleanText: cleanText, cleanChat: cleanChat, cleanNick: cleanNick, utf8Bytes: utf8Bytes, badWord: badWord
   };
 })();

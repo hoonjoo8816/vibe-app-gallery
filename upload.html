@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#8fd3ff">
-<title>내 앱 올리기 | 바이브코딩 전시관</title>
+<title>내 가판대 세우기 | 바이브코딩 놀이공원</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&amp;display=swap">
@@ -14,18 +14,19 @@
 <link rel="stylesheet" href="gallery.css">
 <script src="config.js"></script>
 <script src="checks.js"></script>
+<script src="world.js"></script>
 <script src="gallery.js"></script>
 </head>
 <body class="p-upload">
 <div class="sky calm" aria-hidden="true"></div>
 <header class="bar">
-  <a class="back" href="./">← 전시관</a>
-  <div class="meta"><h1>내 앱 올리기</h1><p>올리면 전교생이 내 앱에 타 볼 수 있어요</p></div>
+  <a class="back" href="./">← 놀이공원</a>
+  <div class="meta"><h1>내 가판대 세우기</h1><p>앱을 올리면 놀이공원에 내 가판대가 서요</p></div>
 </header>
 <main class="wrap narrow">
   <div class="tabs" role="tablist" aria-label="할 일">
-    <button type="button" role="tab" data-tab="new" aria-selected="true">새 앱 올리기</button>
-    <button type="button" role="tab" data-tab="edit" aria-selected="false">내 앱 고치기</button>
+    <button type="button" role="tab" data-tab="new" aria-selected="true">새 가판대 세우기</button>
+    <button type="button" role="tab" data-tab="edit" aria-selected="false">내 가판대 고치기</button>
   </div>
 
   <section id="tab-new">
@@ -42,7 +43,7 @@
 
   <section id="tab-edit" hidden>
     <form id="findForm" class="panel">
-      <h2>내 앱 찾기</h2>
+      <h2>내 가판대 찾기</h2>
       <p class="hint">올릴 때 받은 앱 번호(6자리)와 수정 코드(8자리)를 넣어요.</p>
       <p class="recent" id="recent"></p>
       <label>앱 주소 또는 앱 번호<input id="eid" autocomplete="off" placeholder="예: k3x9pq"></label>
@@ -69,11 +70,11 @@
     <p class="file-name" id="fileName" role="status"></p>
     <div id="checkOut"></div>
     <div class="preview" id="previewWrap" hidden>
-      <p class="label">미리보기 · 전시관과 똑같이 분리된 칸에서 실행돼요</p>
+      <p class="label">미리보기 · 놀이공원과 똑같이 분리된 칸에서 실행돼요</p>
       <div class="frame" id="preview"></div>
     </div>
 
-    <h2><span class="step-n" style="--c:var(--mint)">3</span> 카드 꾸미기</h2>
+    <h2><span class="step-n" style="--c:var(--mint)">3</span> 가판대 꾸미기</h2>
     <div class="card-edit">
       <div class="fields">
         <label>닉네임<input id="nick" maxlength="10" autocomplete="off" placeholder="한글·영문·숫자 10자까지"></label>
@@ -83,18 +84,29 @@
         <p class="field-err" id="titleErr"></p>
         <label>한 줄 소개<input id="intro" maxlength="60" autocomplete="off" placeholder="누구의 어떤 불편을 줄여 주나요?"></label>
         <p class="field-err" id="introErr"></p>
-        <fieldset><legend>이모지</legend><div class="emojis" id="emojis"></div></fieldset>
-        <fieldset><legend>카드 색</legend><div class="colors" id="colors"></div></fieldset>
+        <fieldset><legend>가판대를 지킬 동물 친구</legend><div class="animals" id="animals"></div></fieldset>
+        <div class="text-top"><label for="shout">말풍선</label><span class="counter" id="shoutCount">0 / 20</span></div>
+        <input id="shout" maxlength="20" autocomplete="off" placeholder="예: 시간표 보고 가세요!" aria-describedby="shoutHelp shoutErr">
+        <p class="hint small" id="shoutHelp">지나가는 친구에게 동물 친구가 외치는 말이에요. 2~20자.</p>
+        <p class="field-err" id="shoutErr"></p>
+        <fieldset><legend>간판 이모지</legend><div class="emojis" id="emojis"></div></fieldset>
+        <fieldset><legend>가판대 색</legend><div class="colors" id="colors"></div></fieldset>
       </div>
       <div class="card-preview">
-        <p class="label">전시관에서 이렇게 보여요</p>
-        <div id="cardPreview"></div>
+        <p class="label">놀이공원에서 이렇게 보여요</p>
+        <div class="stall-preview" aria-hidden="true">
+          <span class="st-shout" id="stallShout"></span>
+          <canvas id="stallCanvas" width="68" height="72"></canvas>
+          <span class="st-emoji" id="stallEmoji"></span>
+        </div>
+        <p class="st-title" id="stallTitle"></p>
+        <p class="hint small" id="stallSpot"></p>
         <p class="hint small" id="thumbNote"></p>
       </div>
     </div>
 
     <h2><span class="step-n" style="--c:var(--blue)">4</span> 앱 설명</h2>
-    <p class="hint">전시관에서 앱을 열면 「🎟️ 탑승 안내」에 보여요. 제작 계획서의 ‘해결하고 싶은 불편’을 옮겨 써도 좋아요.</p>
+    <p class="hint">놀이공원에서 앱을 열면 「🎟️ 탑승 안내」에 보여요. 제작 계획서의 ‘해결하고 싶은 불편’을 옮겨 써도 좋아요.</p>
     <div class="text-field">
       <div class="text-top"><label for="intent">만든 이유</label><span class="counter" id="intentCount">0 / 300</span></div>
       <p class="hint small" id="intentHelp">누가, 언제, 어떤 불편을 겪나요? 이 앱이 어떻게 도와주나요?</p>
@@ -109,8 +121,18 @@
     </div>
     <p class="hint small">이름·학번·전화번호·이메일은 쓰지 마세요. 쓰면 올리기 전에 알려 줘요.</p>
 
+    <h2><span class="step-n" style="--c:var(--purple)">5</span> 가판대 자리</h2>
+    <p class="hint">놀이공원 지도에서 빈 자리를 골라요. 이미 가판대가 선 자리는 고를 수 없어요. 지도를 눌러도 가까운 빈 자리가 골라져요.</p>
+    <div class="spot-map">
+      <canvas id="spotCanvas" width="1056" height="800" role="img" aria-label="놀이공원 지도. 아래 자리 단추로 골라요."></canvas>
+      <span class="spot-pin" id="spotPin" hidden aria-hidden="true">내 자리</span>
+    </div>
+    <p class="spot-now" id="spotNow" role="status"></p>
+    <p class="field-err" id="spotErr"></p>
+    <div class="spot-zones" id="spotZones"></div>
+
     <label class="agree"><input type="checkbox" id="agree"> 실명·학번·연락처·얼굴 사진이 없고, 전교생에게 공개해도 좋아요.</label>
-    <button type="submit" class="btn big yellow" id="send" disabled>전시관에 올리기</button>
+    <button type="submit" class="btn big yellow" id="send" disabled>가판대 세우기</button>
     <p class="msg" id="sendMsg" role="status"></p>
 
     <div class="delete-box" id="deleteBox" hidden>
@@ -127,7 +149,7 @@
   <section id="done" class="done" hidden aria-live="polite">
     <div class="ticket" id="ticket">
       <div class="ticket-main">
-        <p class="ticket-kick"><span aria-hidden="true">🎡</span> 바이브코딩 전시관 · 탑승권</p>
+        <p class="ticket-kick"><span aria-hidden="true">🎡</span> 바이브코딩 놀이공원 · 가판대 허가증</p>
         <div class="ticket-head">
           <span class="ticket-emoji" id="doneEmoji" aria-hidden="true">🎉</span>
           <h2 id="doneTitle">올렸어요! 🎉</h2>
@@ -135,7 +157,7 @@
         <p id="doneStatus"></p>
         <p class="ticket-id">앱 번호 <b id="doneId" class="mono"></b></p>
         <p class="done-actions">
-          <a class="btn mint" id="doneLink" href="./">내 앱 보러 가기</a>
+          <a class="btn mint" id="doneLink" href="./">내 가판대 보러 가기</a>
           <button type="button" class="btn ghost" id="again">다른 앱 올리기</button>
         </p>
       </div>

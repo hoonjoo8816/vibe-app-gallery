@@ -1,0 +1,999 @@
+/* 바이브코딩 놀이공원: 동물 캐릭터로 걸어 다니며 친구들의 가판대(학생 앱)를 둘러보는 화면.
+   지도와 그림은 world.js, 점검 규칙은 checks.js, 친구들과 함께 보기는 실시간 방(config.js의 PARK_LIVE). */
+(function () {
+  'use strict';
+
+  const W = window.ParkWorld, C = window.GalleryChecks, T = W.T;
+  const API = String(window.GALLERY_API || '').trim();
+  const LIVE = String(window.PARK_LIVE || '').trim();
+  const EMOTES = ['👋', '👍', '❤️', '😂', '🎉', '😮'];
+  const STICKERS = [{ kind: 'idea', emoji: '💡', label: '아이디어' }, { kind: 'useful', emoji: '🛠️', label: '쓸모' }, { kind: 'design', emoji: '🎨', label: '디자인' }];
+  const NAMES = ['솜사탕', '팝콘', '츄러스', '풍선', '롤리팝', '젤리', '마카롱', '구름빵', '별사탕', '와플'];
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const coarse = matchMedia('(pointer: coarse)');
+
+  /* ───────── 작은 도구 ───────── */
+
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  function el(tag, attrs) {
+    const n = document.createElement(tag);
+    if (attrs) for (const k of Object.keys(attrs)) {
+      const v = attrs[k];
+      if (v == null || v === false) continue;
+      if (k === 'class') n.className = v;
+      else if (k === 'text') n.textContent = v;
+      else if (k === 'style') n.style.cssText = v;
+      else if (k.slice(0, 2) === 'on') n.addEventListener(k.slice(2), v);
+      else n.setAttribute(k, v === true ? '' : v);
+    }
+    for (let i = 2; i < arguments.length; i++) {
+      const kid = arguments[i];
+      (Array.isArray(kid) ? kid : [kid]).forEach((x) => { if (x != null && x !== false) n.append(x); });
+    }
+    return n;
+  }
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 저장 안 됨 */ } }
+  };
+  async function get(params) {
+    if (!API) return { ok: false, setup: true };
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 30000);
+    try {
+      const res = await fetch(API + (API.indexOf('?') >= 0 ? '&' : '?') + new URLSearchParams(params), { signal: ctl.signal, redirect: 'follow', credentials: 'omit' });
+      const j = await res.json();
+      return j && typeof j === 'object' ? j : { ok: false, why: '서버 답을 읽지 못했어요.' };
+    } catch (e) {
+      return { ok: false, net: true, why: '놀이공원 서버와 연결이 잘 안 돼요. 잠시 뒤 다시 들어와 주세요.' };
+    } finally { clearTimeout(timer); }
+  }
+  const isNew = (a) => a.at && Date.now() - a.at < 3 * 24 * 3600 * 1000;
+  const zoneOf = (id) => W.ZONES.find((z) => z.id === id);
+
+  /* ───────── 상태 ───────── */
+
+  const view = $('#view'), vg = view.getContext('2d');
+  const buf = document.createElement('canvas'), bg = buf.getContext('2d');
+  const ground = W.ground();
+  const S = {
+    apps: [], bySpot: {}, reserved: new Set(), items: [], things: [], list: null, title: '바이브코딩 놀이공원',
+    me: loadMe(),
+    p: { x: W.SPAWN.x, y: W.SPAWN.y, dir: 3, walk: 0, moving: false },
+    path: [], after: null, keys: new Set(), run: false,
+    peers: new Map(), myId: null, bubbles: new Map(), emos: new Map(),
+    near: null, hover: null, cam: { x: 0, y: 0, ready: false }, Z: 3, dpr: 1, u: 3,
+    t: 0, last: performance.now(), appOpen: false, chatOk: false, chatHidden: store.get('vg:chat-hidden', false),
+    force: false
+  };
+  // 열린 창이 있으면 걷기·단축키를 멈춘다. close 이벤트를 세지 않고 지금 열린 창을 바로 본다.
+  Object.defineProperty(S, 'dialogs', { get: () => !!document.querySelector('dialog[open]') });
+  window.Park = S;   // 시험·확인용
+
+  function loadMe() {
+    const m = store.get('vg:me', null);
+    if (m && C.validAvatar(m.av) && W.CANDY[m.col] && C.cleanNick(m.nick)) return { av: Number(m.av), col: m.col, nick: C.cleanNick(m.nick), saved: true };
+    const nick = NAMES[Math.floor(Math.random() * NAMES.length)] + (Math.floor(Math.random() * 90) + 10);
+    return { av: Math.floor(Math.random() * 8), col: W.COLOR_KEYS[Math.floor(Math.random() * 6)], nick, saved: false };
+  }
+
+  /* ───────── 화면 크기·카메라 ───────── */
+
+  function resize() {
+    const r = view.getBoundingClientRect();
+    S.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    view.width = Math.max(1, Math.round(r.width * S.dpr));
+    view.height = Math.max(1, Math.round(r.height * S.dpr));
+    const tiles = r.width < 700 ? 13 : r.width < 1100 ? 20 : 26;
+    S.Z = Math.max(2, Math.round(view.width / (T * tiles)));
+    S.u = S.Z / S.dpr;
+    buf.width = Math.ceil(view.width / S.Z) + 2;
+    buf.height = Math.ceil(view.height / S.Z) + 2;
+    bg.imageSmoothingEnabled = false;
+    S.cam.ready = false;
+  }
+
+  function camera(dt) {
+    const vw = view.width / S.Z, vh = view.height / S.Z, mw = W.W * T, mh = W.H * T;
+    const tx = vw >= mw ? (mw - vw) / 2 : clamp(S.p.x - vw / 2, 0, mw - vw);
+    const ty = vh >= mh ? (mh - vh) / 2 : clamp(S.p.y - 12 - vh / 2, 0, mh - vh);
+    if (!S.cam.ready || reduce.matches) { S.cam.x = tx; S.cam.y = ty; S.cam.ready = true; return; }
+    const k = 1 - Math.exp(-dt * 9);
+    S.cam.x += (tx - S.cam.x) * k;
+    S.cam.y += (ty - S.cam.y) * k;
+  }
+
+  /* ───────── 장면 ───────── */
+
+  function build(apps) {
+    S.apps = apps;
+    const sc = W.scene(apps);
+    S.items = sc.items;
+    S.bySpot = sc.bySpot;
+    S.reserved = new Set(((S.list && S.list.taken) || []).filter((id) => !S.bySpot[id]));
+    S.things = W.SPOTS.map((s) => ({ kind: 'stall', spot: s, fx: s.fx, fy: s.fy, box: [s.x, s.y - 22, s.x + 48, s.y + 48] }))
+      .concat([{ kind: 'booth', fx: W.BOOTH.fx, fy: W.BOOTH.fy, box: [W.BOOTH.x, W.BOOTH.y - 22, W.BOOTH.x + 48, W.BOOTH.y + 48] },
+        { kind: 'board', fx: W.BOARD.fx, fy: W.BOARD.fy, box: [W.BOARD.tx * T, W.BOARD.ty * T, W.BOARD.tx * T + 32, W.BOARD.ty * T + 32] }])
+      .concat(W.SIGNS.map((sg) => ({ kind: 'sign', sign: sg, fx: sg.fx, fy: sg.fy, box: [sg.tx * T - 4, sg.ty * T - 14, sg.tx * T + 18, sg.ty * T + 16] })));
+    drawMiniBase();
+    fillFind();
+  }
+
+  function playerItem(who) {
+    return {
+      y: who.ry != null ? who.ry : who.y,
+      draw(g, ox, oy) {
+        const x = Math.round(who.rx != null ? who.rx : who.x), y = Math.round(who.ry != null ? who.ry : who.y);
+        g.fillStyle = 'rgba(43,33,64,0.25)';
+        g.fillRect(x - ox - 5, y - oy - 1, 10, 2); g.fillRect(x - ox - 4, y - oy, 8, 1);
+        const step = who.moving ? [1, 0, 2, 0][Math.floor(who.walk / 7) % 4] : 0;
+        W.drawAvatar(g, x - ox, y - oy, who.av, who.col, who.dir || 0, step);
+      }
+    };
+  }
+
+  function render() {
+    const ox = Math.floor(S.cam.x), oy = Math.floor(S.cam.y), bw = buf.width, bh = buf.height;
+    const calm = reduce.matches, t = calm ? 0 : S.t;
+    bg.fillStyle = '#3f9a4f';
+    bg.fillRect(0, 0, bw, bh);
+    bg.drawImage(ground, -ox, -oy);
+    const vis = [];
+    for (const it of S.items) {
+      const b = it.box;
+      if (!b || (b[2] >= ox && b[0] <= ox + bw && b[3] >= oy && b[1] <= oy + bh)) vis.push(it);
+    }
+    S.peers.forEach((p) => vis.push(playerItem(p)));
+    vis.push(playerItem(Object.assign({}, S.me, S.p)));
+    vis.sort((a, b) => a.y - b.y);
+    for (const it of vis) it.draw(bg, ox, oy, t, calm);
+    // 가까운 가판대 표시: 통통 튀는 화살표
+    const n = S.near;
+    if (n) {
+      const ax = Math.round(n.fx) - ox, ay = Math.round(n.kind === 'stall' ? n.spot.y - 2 : n.box[1] + 4) - oy + (calm ? 0 : Math.round(Math.sin(S.t * 6) * 1.5));
+      bg.fillStyle = W.INK; bg.fillRect(ax - 4, ay - 6, 9, 4); bg.fillRect(ax - 3, ay - 2, 7, 1); bg.fillRect(ax - 2, ay - 1, 5, 1); bg.fillRect(ax - 1, ay, 3, 1);
+      bg.fillStyle = '#ffcf33'; bg.fillRect(ax - 3, ay - 5, 7, 2); bg.fillRect(ax - 2, ay - 3, 5, 1); bg.fillRect(ax - 1, ay - 2, 3, 1);
+    }
+    vg.imageSmoothingEnabled = false;
+    vg.clearRect(0, 0, view.width, view.height);
+    const fx = Math.round((S.cam.x - ox) * S.Z), fy = Math.round((S.cam.y - oy) * S.Z);
+    vg.drawImage(buf, 0, 0, bw, bh, -fx, -fy, bw * S.Z, bh * S.Z);
+    labels();
+  }
+
+  /* ───────── 글자(말풍선·이름표): 화면 해상도로 또렷하게 ───────── */
+
+  const sx = (wx) => Math.round((wx - S.cam.x) * S.Z);
+  const sy = (wy) => Math.round((wy - S.cam.y) * S.Z);
+  const dp = (css) => Math.round(css * S.dpr);
+  const FONT = 'Galmuri11, "Pretendard Variable", Pretendard, sans-serif';
+  const font = (css, bold) => (bold ? '700 ' : '') + dp(css) + 'px ' + FONT;
+  const wrapCache = new Map();
+  function wrap(text, maxW, f, lines) {
+    const key = f + '|' + maxW + '|' + lines + '|' + text;
+    if (wrapCache.has(key)) return wrapCache.get(key);
+    vg.font = f;
+    const out = [];
+    let cur = '';
+    for (const ch of Array.from(text)) {
+      if (vg.measureText(cur + ch).width > maxW && cur) {
+        out.push(cur);
+        cur = ch === ' ' ? '' : ch;
+        if (out.length === lines) break;
+      } else cur += ch;
+    }
+    if (out.length < lines && cur) out.push(cur);
+    else if (out.length === lines && cur) out[lines - 1] = out[lines - 1].replace(/.$/, '…');
+    if (wrapCache.size > 400) wrapCache.clear();
+    wrapCache.set(key, out);
+    return out;
+  }
+  function roundRect(x, y, w, h, r) {
+    vg.beginPath();
+    vg.moveTo(x + r, y); vg.arcTo(x + w, y, x + w, y + h, r); vg.arcTo(x + w, y + h, x, y + h, r);
+    vg.arcTo(x, y + h, x, y, r); vg.arcTo(x, y, x + w, y, r); vg.closePath();
+  }
+  // 말풍선: (x, y)는 꼬리 끝(화면 좌표)
+  function bubble(x, y, text, o) {
+    o = o || {};
+    const size = o.size || clamp(Math.round(S.u * 4), 11, 14);
+    const f = font(size);
+    const pad = dp(6), lh = dp(size + 4), maxW = dp(o.maxW || 170);
+    const lines = wrap(text, maxW, f, o.lines || 2);
+    vg.font = f;
+    const w = Math.max(...lines.map((l) => vg.measureText(l).width)) + pad * 2, h = lines.length * lh + pad * 2 - dp(4);
+    const bx = Math.round(x - w / 2), by = Math.round(y - h - dp(6));
+    vg.fillStyle = W.INK;
+    roundRect(bx - dp(2), by - dp(2), w + dp(4), h + dp(4), dp(7)); vg.fill();
+    vg.beginPath(); vg.moveTo(x - dp(7), by + h); vg.lineTo(x, y + dp(1)); vg.lineTo(x + dp(7), by + h); vg.fill();
+    vg.fillStyle = o.bg || '#ffffff';
+    roundRect(bx, by, w, h, dp(5)); vg.fill();
+    vg.beginPath(); vg.moveTo(x - dp(5), by + h - dp(1)); vg.lineTo(x, y - dp(2)); vg.lineTo(x + dp(5), by + h - dp(1)); vg.fill();
+    vg.fillStyle = o.color || W.INK;
+    vg.textAlign = 'center'; vg.textBaseline = 'top';
+    lines.forEach((l, i) => vg.fillText(l, bx + w / 2, by + pad + i * lh));
+    if (o.tag) {
+      vg.font = font(9, true);
+      const tw = vg.measureText(o.tag).width + dp(8);
+      vg.fillStyle = W.INK; roundRect(bx + w - tw + dp(6) - dp(1), by - dp(9) - dp(1), tw + dp(2), dp(14) + dp(2), dp(5)); vg.fill();
+      vg.fillStyle = '#ffcf33'; roundRect(bx + w - tw + dp(6), by - dp(9), tw, dp(14), dp(4)); vg.fill();
+      vg.fillStyle = W.INK; vg.fillText(o.tag, bx + w - tw / 2 + dp(6), by - dp(7));
+    }
+    return { x: bx, y: by, w, h };
+  }
+  function plate(x, y, text, o) {
+    o = o || {};
+    const size = o.size || clamp(Math.round(S.u * 3.8), 11, 13);
+    vg.font = font(size, o.bold);
+    const w = vg.measureText(text).width + dp(10), h = dp(size + 8);
+    const bx = Math.round(x - w / 2), by = Math.round(y);
+    vg.fillStyle = W.INK; roundRect(bx - dp(2), by - dp(2), w + dp(4), h + dp(4), dp(6)); vg.fill();
+    vg.fillStyle = o.bg || '#fff6e4'; roundRect(bx, by, w, h, dp(4)); vg.fill();
+    vg.fillStyle = o.color || W.INK; vg.textAlign = 'center'; vg.textBaseline = 'middle';
+    vg.fillText(text, x, by + h / 2 + dp(1));
+  }
+  function onScreen(wx, wy, m) {
+    const x = (wx - S.cam.x) * S.Z, y = (wy - S.cam.y) * S.Z;
+    m = (m || 40) * S.Z;
+    return x > -m && y > -m && x < view.width + m && y < view.height + m;
+  }
+
+  function labels() {
+    const u = S.u;
+    vg.textAlign = 'center';
+    // 구역 표지판
+    W.SIGNS.forEach((sg) => {
+      if (!onScreen(sg.tx * T, sg.ty * T)) return;
+      const z = sg.zone, x = sx(sg.tx * T + 7), y = sy(sg.ty * T - 13) - dp(22);
+      plate(x, y, z.emoji + ' ' + z.id + ' ' + z.name, { bg: z.col, color: z.id === 'C' ? W.INK : '#ffffff', bold: true });
+    });
+    // 정문 간판·접수처·안내판
+    if (onScreen(33 * T, 46 * T)) {
+      vg.font = font(clamp(Math.round(u * 4.6), 12, 16), true); vg.fillStyle = '#6c42d4'; vg.textBaseline = 'middle';
+      vg.fillText(S.title, sx(33 * T), sy(49 * T - 80));
+    }
+    if (onScreen(W.BOOTH.x, W.BOOTH.y)) {
+      bubble(sx(W.BOOTH.x + 24), sy(W.BOOTH.y + 1), '가판대 세우러 오세요!', { bg: '#fff0a6' });
+      vg.font = font(clamp(Math.round(u * 2.8), 8, 11), true); vg.fillStyle = W.INK; vg.textBaseline = 'middle';
+      vg.fillText('접수처', sx(W.BOOTH.x + 24), sy(W.BOOTH.y + 40.5));
+    }
+    if (onScreen(W.BOARD.tx * T, W.BOARD.ty * T)) plate(sx(W.BOARD.tx * T + 16), sy(W.BOARD.ty * T) - dp(22), '📋 안내판', { size: 10 });
+    // 가판대
+    const nearSpot = S.near && S.near.kind === 'stall' ? S.near.spot.id : '';
+    const hoverSpot = S.hover && S.hover.kind === 'stall' ? S.hover.spot.id : '';
+    // 가판대 앞에 누가 서 있으면 계산대 그림(이모지)을 그리지 않는다(캐릭터를 가리지 않게)
+    const feet = [[S.p.x, S.p.y]];
+    S.peers.forEach((p) => feet.push([p.rx, p.ry]));
+    const later = [];
+    const blocked = (s) => feet.some((f) => Math.abs(f[0] - (s.x + 24)) < 16 && f[1] > s.y + 30 && f[1] < s.y + 66);
+    W.SPOTS.forEach((s) => {
+      if (!onScreen(s.x + 24, s.y + 24, 60)) return;
+      const app = S.bySpot[s.id];
+      const cx = sx(s.x + 24);
+      vg.textBaseline = 'middle';
+      if (app) {
+        vg.font = dp(clamp(Math.round(u * 6.5), 12, 26)) + 'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+        if (!blocked(s)) vg.fillText(app.emoji || '💡', cx, sy(s.y + 41));
+        // 가까이 가거나 마우스를 올리면 말풍선이 앱 이름으로 바뀐다
+        const focus = nearSpot === s.id || hoverSpot === s.id;
+        const text = focus ? (app.title || '앱') + ' · ' + app.nick : app.shout || app.title;
+        const o = { maxW: Math.min(4 * T * u - 18, 190), tag: isNew(app) ? 'NEW' : '', bg: focus ? '#fff0a6' : '#ffffff' };
+        if (focus) later.push([cx, sy(s.y + 2), text, o]); else bubble(cx, sy(s.y + 2), text, o);
+      } else {
+        vg.font = font(clamp(Math.round(u * 3), 9, 11), true); vg.fillStyle = '#a08a6a';
+        const held = S.reserved.has(s.id);
+        if (!blocked(s)) vg.fillText(s.id + (held ? ' 준비 중' : ' 빈 자리'), cx, sy(s.y + 40.5));
+        if (nearSpot === s.id || hoverSpot === s.id) later.push([cx, sy(s.y + 2), held ? '가판대를 준비하고 있어요' : '빈 자리 · 가판대를 세워 보세요', { maxW: 190, bg: '#fff0a6' }]);
+      }
+    });
+    later.forEach((b) => bubble(b[0], b[1], b[2], b[3]));
+    // 친구들과 나: 이름표, 말풍선, 표정
+    const now = performance.now();
+    const people = [];
+    S.peers.forEach((p) => people.push({ id: p.id, nick: p.nick, x: p.rx, y: p.ry, st: p.st, me: false }));
+    people.push({ id: S.myId || 'me', nick: S.me.nick, x: S.p.x, y: S.p.y, st: S.appOpen ? 1 : 0, me: true });
+    people.forEach((p) => {
+      if (!onScreen(p.x, p.y)) return;
+      const x = sx(p.x);
+      plate(x, sy(p.y + 2), (p.st ? '🎮 ' : '') + p.nick, { size: 10, bg: p.me ? '#ffcf33' : '#ffffff', bold: p.me });
+      const b = S.bubbles.get(p.id);
+      let top = sy(p.y - 24);
+      if (b && b.until > now && !S.chatHidden) top = bubble(x, top, b.text, { maxW: 150, lines: 3 }).y - dp(2);
+      const e = S.emos.get(p.id);
+      if (e && e.until > now) {
+        const rise = reduce.matches ? 0 : Math.round((1 - (e.until - now) / 2200) * dp(10));
+        vg.font = dp(clamp(Math.round(u * 6), 14, 24)) + 'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+        vg.textBaseline = 'bottom'; vg.fillText(e.e, x, top - rise);
+      }
+    });
+  }
+
+  /* ───────── 움직이기 ───────── */
+
+  function hits(x, y) {
+    const x0 = Math.floor((x - 5) / T), x1 = Math.floor((x + 4.99) / T), y0 = Math.floor((y - 6) / T), y1 = Math.floor((y - 0.01) / T);
+    for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) if (W.blocked(tx, ty)) return true;
+    return false;
+  }
+  function moveBy(dx, dy) {
+    let moved = false;
+    if (dx && !hits(S.p.x + dx, S.p.y)) { S.p.x += dx; moved = true; }
+    if (dy && !hits(S.p.x, S.p.y + dy)) { S.p.y += dy; moved = true; }
+    return moved;
+  }
+  const tileOf = (x, y) => ({ x: Math.floor(x / T), y: Math.floor((y - 3) / T) });
+  function nearestFree(tx, ty) {
+    if (!W.blocked(tx, ty)) return { x: tx, y: ty };
+    for (let r = 1; r < 8; r++) {
+      let best = null, bd = 1e9;
+      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r || W.blocked(tx + dx, ty + dy)) continue;
+        const d = dx * dx + dy * dy;
+        if (d < bd) { bd = d; best = { x: tx + dx, y: ty + dy }; }
+      }
+      if (best) return best;
+    }
+    return null;
+  }
+  // 칸 단위 길 찾기(너비 우선). 가는 길은 칸 가운데를 차례로 밟는다.
+  function walkTo(wx, wy, after) {
+    const goal = nearestFree(Math.floor(wx / T), Math.floor(wy / T));
+    const start = tileOf(S.p.x, S.p.y);
+    if (!goal) return;
+    const N = W.W * W.H, prev = new Int32Array(N).fill(-1), q = new Int32Array(N);
+    const si = start.y * W.W + start.x, gi = goal.y * W.W + goal.x;
+    let head = 0, tail = 0;
+    q[tail++] = si; prev[si] = si;
+    while (head < tail) {
+      const i = q[head++];
+      if (i === gi) break;
+      const x = i % W.W, y = (i / W.W) | 0;
+      [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([ax, ay]) => {
+        const nx = x + ax, ny = y + ay, ni = ny * W.W + nx;
+        if (nx < 0 || ny < 0 || nx >= W.W || ny >= W.H || prev[ni] >= 0 || W.blocked(nx, ny)) return;
+        prev[ni] = i; q[tail++] = ni;
+      });
+    }
+    if (prev[gi] < 0) return;
+    const pts = [];
+    for (let i = gi; i !== si; i = prev[i]) pts.push({ x: (i % W.W + 0.5) * T, y: (((i / W.W) | 0) + 0.5) * T + 4 });
+    pts.reverse();
+    S.path = pts;
+    S.after = after || null;
+    if (!pts.length && after) { S.after = null; after(); }
+  }
+  function teleport(x, y, dir) {
+    S.p.x = x; S.p.y = y; S.p.dir = dir == null ? S.p.dir : dir;
+    S.path = []; S.after = null; S.force = true; S.cam.ready = false;
+  }
+
+  function step(dt) {
+    const k = S.keys;
+    let vx = (k.has('right') ? 1 : 0) - (k.has('left') ? 1 : 0), vy = (k.has('down') ? 1 : 0) - (k.has('up') ? 1 : 0);
+    if (vx || vy) { S.path = []; S.after = null; }
+    else if (S.path.length) {
+      const w = S.path[0], dx = w.x - S.p.x, dy = w.y - S.p.y, d = Math.hypot(dx, dy);
+      if (d < 1.5) {
+        S.p.x = w.x; S.p.y = w.y; S.path.shift();
+        if (!S.path.length && S.after) { const f = S.after; S.after = null; f(); }
+      } else { vx = dx / d; vy = dy / d; }
+    }
+    const len = Math.hypot(vx, vy);
+    if (len) {
+      vx /= len; vy /= len;
+      const sp = (S.run ? 120 : 80) * dt;
+      const before = S.path.length ? Math.hypot(S.path[0].x - S.p.x, S.path[0].y - S.p.y) : Infinity;
+      const mx = S.path.length ? Math.min(sp, before) : sp;
+      const moved = moveBy(vx * mx, vy * mx);
+      S.p.dir = Math.abs(vx) > Math.abs(vy) + 0.01 ? (vx < 0 ? 1 : 2) : (vy < 0 ? 3 : 0);
+      S.p.moving = moved;
+      if (moved) S.p.walk += mx;
+      if (!moved && S.path.length) { S.path = []; S.after = null; }
+    } else S.p.moving = false;
+    // 가까운 가판대·표지판
+    let best = null, bd = 1e9;
+    for (const th of S.things) {
+      const dx = Math.abs(th.fx - S.p.x), dy = Math.abs(th.fy - S.p.y);
+      if (dx > 22 || dy > 15) continue;
+      const d = dx * dx + dy * dy * 2;
+      if (d < bd) { bd = d; best = th; }
+    }
+    if (best !== S.near) { S.near = best; showPrompt(); }
+  }
+
+  function peersStep(dt) {
+    const k = 1 - Math.exp(-dt * 10);
+    const now = performance.now();
+    S.peers.forEach((p) => {
+      const dx = p.x - p.rx, dy = p.y - p.ry, d = Math.hypot(dx, dy);
+      if (d > 160) { p.rx = p.x; p.ry = p.y; }
+      else { p.rx += dx * k; p.ry += dy * k; }
+      p.moving = (p.m && now - p.at < 400) || d > 1.5;
+      if (p.moving) p.walk += Math.max(d * k, 60 * dt);
+    });
+  }
+
+  /* ───────── 안내 글 ───────── */
+
+  function showPrompt() {
+    const box = $('#prompt'), n = S.near;
+    if (!n || S.dialogs) { box.hidden = true; return; }
+    let text = '';
+    if (n.kind === 'stall') {
+      const app = S.bySpot[n.spot.id];
+      text = app ? '「' + app.title + '」 가판대 보기' : n.spot.id + (S.reserved.has(n.spot.id) ? ' 준비 중인 자리' : ' 빈 자리 살펴보기');
+    } else if (n.kind === 'booth') text = '가판대 접수처';
+    else if (n.kind === 'board') text = '안내판 읽기';
+    else text = n.sign.zone.emoji + ' ' + n.sign.zone.name + ' 표지판';
+    $('#promptText').textContent = text;
+    box.hidden = false;
+  }
+  let toastTimer = 0;
+  function toast(text) {
+    const t = $('#toast');
+    t.textContent = text;
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.hidden = true; }, 3800);
+  }
+  function notice(text, kind) {
+    const n = $('#notice');
+    n.replaceChildren(text);
+    n.className = 'notice' + (kind ? ' ' + kind : '');
+    n.hidden = !text;
+  }
+
+  /* ───────── 상호작용 ───────── */
+
+  function interact(th) {
+    th = th || S.near;
+    if (!th) return;
+    if (th.kind === 'stall') openStall(th.spot);
+    else if (th.kind === 'booth') openDialog($('#boothDlg'));
+    else if (th.kind === 'board') openDialog($('#helpDlg'));
+    else if (th.kind === 'sign') {
+      const z = th.sign.zone, used = W.SPOTS.filter((s) => s.zone === z.id && S.bySpot[s.id]).length;
+      toast(z.emoji + ' ' + z.id + ' ' + z.name + ' · 가판대 ' + C.PER_ZONE + '자리 중 ' + used + '곳에 친구들이 있어요');
+    }
+  }
+  function goAndOpen(th) {
+    walkTo(th.fx, th.fy - 2, () => { S.p.dir = 3; interact(th); });
+  }
+
+  function openDialog(d) {
+    if (d.open) return;
+    S.keys.clear();
+    d.showModal();
+    showPrompt();
+  }
+  $$('dialog').forEach((d) => d.addEventListener('close', () => { showPrompt(); if (!S.dialogs) view.focus({ preventScroll: true }); }));
+  $$('[data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
+
+  const thumbs = new Map();
+  async function thumbOf(app) {
+    const key = 'vg:t:' + app.id + ':' + app.ver;
+    if (thumbs.has(key)) return thumbs.get(key);
+    let data = null;
+    try { data = sessionStorage.getItem(key); } catch (e) { /* 없음 */ }
+    if (!data) {
+      const r = await get({ a: 'thumbs', ids: app.id });
+      data = r.ok && r.thumbs ? r.thumbs[app.id] || '' : '';
+      try { if (data) sessionStorage.setItem(key, data); } catch (e) { /* 가득 참 */ }
+    }
+    thumbs.set(key, data);
+    return data;
+  }
+
+  function openStall(spot) {
+    const d = $('#stallDlg'), app = S.bySpot[spot.id], z = zoneOf(spot.zone);
+    $('#sZone').textContent = z.emoji + ' ' + z.name + ' · ' + spot.id;
+    const badge = $('#sEmoji');
+    const thumb = $('#sThumb');
+    thumb.replaceChildren();
+    if (app) {
+      d.classList.remove('empty');
+      badge.textContent = app.emoji || '💡';
+      badge.style.setProperty('--bg', (W.CANDY[app.color] || W.CANDY.blue).light);
+      $('#sTitle').textContent = app.title;
+      $('#sBy').textContent = app.nick + ' · ' + app.cls;
+      $('#sShout').textContent = '“' + (app.shout || app.title) + '”';
+      $('#sShout').hidden = false;
+      $('#sIntro').textContent = app.intro;
+      $('#sCounts').replaceChildren(...STICKERS.map((s) => el('span', { class: 'count', 'aria-label': s.label + ' 스티커 ' + ((app.counts && app.counts[s.kind]) || 0) + '장', text: s.emoji + ' ' + ((app.counts && app.counts[s.kind]) || 0) })));
+      $('#sCounts').hidden = false;
+      const run = $('#sRun');
+      run.hidden = false;
+      run.onclick = () => { d.close(); runApp(app); };
+      $('#sNew').hidden = false;
+      $('#sNew').href = 'app.html?id=' + encodeURIComponent(app.id);
+      $('#sBuild').hidden = true;
+      thumb.hidden = !app.thumb;
+      if (app.thumb) {
+        thumb.append(el('span', { class: 'thumb-wait', text: '앱 첫 화면을 불러오는 중…' }));
+        thumbOf(app).then((data) => {
+          if (!d.open || $('#sTitle').textContent !== app.title) return;
+          thumb.replaceChildren(data ? el('img', { src: data, alt: app.title + ' 첫 화면' }) : el('span', { class: 'thumb-wait', text: '그림이 없어요' }));
+        });
+      }
+    } else {
+      d.classList.add('empty');
+      badge.textContent = '🎪';
+      badge.style.setProperty('--bg', '#fff6e4');
+      const held = S.reserved.has(spot.id);
+      $('#sTitle').textContent = spot.id + (held ? ' 준비 중' : ' 빈 자리');
+      $('#sBy').textContent = held ? '친구가 가판대를 준비하고 있어요' : '아직 가판대가 없어요';
+      $('#sShout').hidden = true;
+      $('#sIntro').textContent = held ? '선생님이 앱을 확인하면 이 자리에 가판대가 서요. 다른 빈 자리를 찾아보세요.'
+        : API ? '앱을 만들었다면 이 자리에 가판대를 세워 보세요. 친구들이 지나가다 들러서 써 볼 거예요!' : '놀이공원이 곧 문을 열어요. 선생님이 연결을 마치면 이 자리에 가판대를 세울 수 있어요.';
+      $('#sCounts').hidden = true;
+      $('#sRun').hidden = true;
+      $('#sNew').hidden = true;
+      thumb.hidden = true;
+      const build = $('#sBuild');
+      build.hidden = held || !API || (S.list && S.list.upload === false);
+      build.href = 'upload.html?spot=' + spot.id;
+    }
+    openDialog(d);
+  }
+
+  function runApp(app) {
+    const d = $('#appDlg'), f = $('#appFrame');
+    $('#appTitle').textContent = (app.emoji || '💡') + ' ' + app.title + ' · ' + app.nick;
+    f.title = app.title + ' (학생 앱)';
+    f.src = 'app.html?id=' + encodeURIComponent(app.id) + '&embed=1';
+    S.appOpen = true;
+    live.status(1);
+    openDialog(d);
+    $('#appClose').focus();
+  }
+  $('#appDlg').addEventListener('close', () => { $('#appFrame').src = 'about:blank'; S.appOpen = false; live.status(0); });
+  window.addEventListener('message', (e) => {
+    if (e.origin !== location.origin || !e.data || e.data.vg !== 'close') return;
+    if ($('#appDlg').open) $('#appDlg').close();
+  });
+
+  /* ───────── 가판대 찾기 ───────── */
+
+  function fillFind() {
+    const list = $('#findList'), q = $('#findQ').value.trim().toLowerCase();
+    const apps = S.apps.filter((a) => W.SPOT[a.spot]).sort((a, b) => W.SPOTS.indexOf(W.SPOT[a.spot]) - W.SPOTS.indexOf(W.SPOT[b.spot]));
+    const shown = apps.filter((a) => !q || (a.title + ' ' + a.nick + ' ' + a.intro + ' ' + a.cls + ' ' + a.spot).toLowerCase().indexOf(q) >= 0);
+    list.replaceChildren(...shown.map((a) => el('li', null, el('button', { type: 'button', class: 'find-item', onclick: () => { $('#findDlg').close(); goTo(a.spot); } },
+      el('span', { class: 'find-emoji', 'aria-hidden': 'true', style: '--bg:' + (W.CANDY[a.color] || W.CANDY.blue).light, text: a.emoji || '💡' }),
+      el('span', { class: 'find-text' }, el('b', { text: a.title }), el('small', { text: a.nick + ' · ' + a.cls + ' · ' + zoneOf(a.spot[0]).emoji + ' ' + a.spot }))))));
+    const empty = W.SPOTS.length - Object.keys(S.bySpot).length - S.reserved.size;
+    $('#findMsg').textContent = !apps.length ? (API ? '아직 세워진 가판대가 없어요. 첫 가판대를 세워 보세요!' : '곧 개장해요!')
+      : !shown.length ? '찾는 가판대가 없어요. 다른 낱말로 찾아보세요.' : '가판대 ' + apps.length + '곳 · 빈 자리 ' + empty + '곳';
+  }
+  $('#findQ').addEventListener('input', fillFind);
+  function goTo(spotId) {
+    const s = W.SPOT[spotId];
+    if (!s) return;
+    teleport(s.fx, s.fy - 2, 3);
+    if (!reduce.matches) S.emos.set(S.myId || 'me', { e: '✨', until: performance.now() + 1200 });
+    openStall(s);
+  }
+
+  /* ───────── 내 캐릭터 ───────── */
+
+  const meDraft = { av: S.me.av, col: S.me.col };
+  function drawPreview(cv, av, col, scale) {
+    const g = cv.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    g.clearRect(0, 0, cv.width, cv.height);
+    const sprite = W.avatar(av, col, 0, 0);
+    g.drawImage(sprite, Math.round((cv.width - sprite.width * scale) / 2), Math.round((cv.height - sprite.height * scale) / 2), sprite.width * scale, sprite.height * scale);
+  }
+  function fillMe(first) {
+    $('#meTitle').textContent = first ? '🎟️ 놀이공원 입장' : '🐾 내 캐릭터';
+    $('#meGo').textContent = first ? '입장하기 🎡' : '바꾸기';
+    $('#meNick').value = S.me.nick;
+    $('#meErr').textContent = '';
+    meDraft.av = S.me.av; meDraft.col = S.me.col;
+    paintMe();
+  }
+  function paintMe() {
+    $$('#meAnimals button').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.v) === meDraft.av)));
+    $$('#meColors button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === meDraft.col)));
+    $$('#meAnimals canvas').forEach((cv) => drawPreview(cv, Number(cv.dataset.v), meDraft.col, 2));
+    drawPreview($('#mePreview'), meDraft.av, meDraft.col, 4);
+  }
+  W.ANIMALS.forEach((a, i) => {
+    const cv = el('canvas', { width: 40, height: 50, 'data-v': i, 'aria-hidden': 'true' });
+    $('#meAnimals').append(el('button', { type: 'button', 'data-v': i, 'aria-label': a.name, onclick: () => { meDraft.av = i; paintMe(); } }, cv, el('span', { text: a.name })));
+  });
+  W.COLOR_KEYS.forEach((k) => {
+    $('#meColors').append(el('button', { type: 'button', 'data-v': k, 'aria-label': '옷 색 ' + k, style: '--c:' + W.CANDY[k].main, onclick: () => { meDraft.col = k; paintMe(); } }));
+  });
+  $('#meForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const nick = C.cleanNick($('#meNick').value);
+    if (!nick) { $('#meErr').textContent = '별명은 한글·영문·숫자로 10자까지 써요. 실제 이름이나 거친 말은 쓰지 않아요.'; $('#meNick').focus(); return; }
+    const first = !S.me.saved;
+    S.me = { av: meDraft.av, col: meDraft.col, nick, saved: true };
+    store.set('vg:me', { av: S.me.av, col: S.me.col, nick });
+    $('#meDlg').close();
+    $('#meIcon').replaceChildren(iconOf(S.me));
+    if (first) { live.start(); setTimeout(openPending, 0); } else live.me();
+  });
+  function iconOf(me) {
+    const cv = el('canvas', { width: 18, height: 24, class: 'me-icon', 'aria-hidden': 'true' });
+    drawPreview(cv, me.av, me.col, 1);
+    return cv;
+  }
+  $('#meBtn').addEventListener('click', () => { fillMe(false); openDialog($('#meDlg')); });
+  // 처음 입장 창을 Esc로 닫아도 정해 둔 캐릭터로 입장한다
+  $('#meDlg').addEventListener('cancel', (e) => { if (!S.me.saved) e.preventDefault(); });
+  $('#meDlg').addEventListener('close', () => {
+    if (S.me.saved) return;
+    S.me.saved = true;
+    store.set('vg:me', { av: S.me.av, col: S.me.col, nick: S.me.nick });
+    live.start();
+    setTimeout(openPending, 0);
+  });
+
+  /* ───────── 대화 ───────── */
+
+  function logLine(nick, text, kind) {
+    const log = $('#log');
+    log.append(el('li', { class: kind || '' }, nick ? el('b', { text: nick }) : null, nick ? ' ' : null, el('span', { text: text })));
+    while (log.children.length > 60) log.firstChild.remove();
+    log.scrollTop = log.scrollHeight;
+  }
+  function chatUi(on, why) {
+    S.chatOk = !!on;
+    $('#chat').hidden = !S.myId;
+    $('#chatToggle').hidden = !S.myId;
+    $('#sayForm').hidden = !on;
+    $('#chatOff').hidden = !!on || !S.myId;
+    if (why) $('#chatOff').textContent = why;
+  }
+  $('#sayForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const input = $('#say'), text = input.value.trim();
+    if (!text) { input.blur(); return; }
+    const r = C.cleanChat(text);
+    if (!r.ok) { if (r.why) logLine('', r.why, 'note'); return; }
+    live.say(text);
+    input.value = '';
+  });
+  $('#say').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.target.blur(); view.focus({ preventScroll: true }); } e.stopPropagation(); });
+  $('#chatHide').addEventListener('click', () => {
+    S.chatHidden = !S.chatHidden;
+    store.set('vg:chat-hidden', S.chatHidden);
+    paintChatHide();
+  });
+  function paintChatHide() {
+    $('#chatHide').setAttribute('aria-pressed', String(S.chatHidden));
+    $('#chatHide').textContent = S.chatHidden ? '말풍선 보기' : '말풍선 숨기기';
+    $('#chat').classList.toggle('quiet', S.chatHidden);
+  }
+  paintChatHide();
+  EMOTES.forEach((e, i) => $('#emotes').append(el('button', { type: 'button', 'aria-label': '표정 ' + e + ' (숫자 ' + (i + 1) + ')', text: e, onclick: () => emote(e) })));
+  function emote(e) {
+    if (S.myId) live.emo(e);
+    else S.emos.set('me', { e, until: performance.now() + 2200 });
+  }
+  $('#chatToggle').addEventListener('click', () => {
+    const open = $('#chat').classList.toggle('open');
+    $('#chatToggle').setAttribute('aria-expanded', String(open));
+  });
+
+  /* ───────── 실시간 방 ───────── */
+
+  const live = S.live = (function () {
+    // off: 선생님이 시트에서 「함께 보기」를 끈 상태. 1분마다 시트 설정을 다시 보고(settings) 켜지면 다시 잇는다.
+    let ws = null, tries = 0, timer = 0, pinger = 0, lastSent = 0, sentMoving = false, hiddenAt = 0, started = false, off = false;
+    const OFF_WHY = '선생님이 「함께 보기」를 쉬게 했어요.', CHAT_OFF = '선생님이 대화를 잠시 쉬게 했어요.';
+    function url() {
+      if (!LIVE) return '';
+      if (/^wss?:\/\//.test(LIVE)) return LIVE;
+      if (LIVE[0] === '/' && /^https?:$/.test(location.protocol)) return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + LIVE;
+      return '';
+    }
+    function who(text, kind) { const w = $('#who'); w.textContent = text; w.dataset.kind = kind; }
+    function count() { who('🟢 지금 ' + (S.peers.size + 1) + '명이 놀이공원에 있어요', 'live'); }
+    function send(o) { if (ws && ws.readyState === 1) { ws.send(JSON.stringify(o)); return true; } return false; }
+    function start() {
+      if (started) return;
+      started = true;
+      if (!url()) { solo(''); return; }
+      if (S.list && S.list.live === false) { off = true; solo(OFF_WHY); return; }
+      connect();
+    }
+    function connect() {
+      clearTimeout(timer);
+      if (off) return;
+      who('🟡 친구들과 연결하는 중…', 'wait');
+      try { ws = new WebSocket(url()); } catch (e) { retry(); return; }
+      ws.onopen = () => {
+        tries = 0;
+        send({ t: 'hi', nick: S.me.nick, av: S.me.av, col: S.me.col, x: Math.round(S.p.x), y: Math.round(S.p.y), d: S.p.dir });
+        clearInterval(pinger);
+        pinger = setInterval(() => { if (ws && ws.readyState === 1) ws.send('ping'); }, 25000);
+      };
+      ws.onmessage = (e) => {
+        if (e.data === 'pong') return;
+        let m;
+        try { m = JSON.parse(e.data); } catch (err) { return; }
+        handle(m);
+      };
+      ws.onclose = (e) => {
+        clearInterval(pinger);
+        ws = null; S.myId = null; S.peers.clear();
+        chatUi(false);
+        if (e.code === 4001) off = true;
+        if (off) { solo(OFF_WHY); return; }
+        if (e.code === 4002) { solo('놀이공원이 가득 찼어요. 조금 뒤 다시 들어와 주세요.'); return; }
+        if (hiddenAt) { who('⏸️ 잠깐 쉬는 중', 'solo'); return; }
+        retry();
+      };
+    }
+    function retry() {
+      tries++;
+      if (tries > 5) { solo('친구들과 연결하지 못했어요. 학교 인터넷이 막았을 수 있어요.', true); return; }
+      who('🟡 다시 연결하는 중…', 'wait');
+      timer = setTimeout(connect, Math.min(30000, 1000 * Math.pow(2, tries)));
+    }
+    function solo(why, again) {
+      who('🙂 혼자 둘러보는 중', 'solo');
+      const btn = $('#retry');
+      btn.hidden = !again;
+      if (why) toast(why);
+    }
+    $('#retry').addEventListener('click', () => { $('#retry').hidden = true; tries = 0; off = false; connect(); });
+
+    function handle(m) {
+      const now = performance.now();
+      if (m.t === 'hello') {
+        S.myId = m.id;
+        if (m.me && m.me.nick && m.me.nick !== S.me.nick) { S.me.nick = m.me.nick; }
+        S.peers.clear();
+        (m.peers || []).forEach(addPeer);
+        S.bubbles.delete('me'); S.emos.delete('me');
+        chatUi(m.chat, '지금은 대화를 쉬고 있어요.');
+        count();
+        S.force = true;
+      } else if (m.t === 'join') { addPeer(m.p); count(); logLine('', m.p.nick + ' 님이 놀러 왔어요 👋', 'note'); }
+      else if (m.t === 'left') { const p = S.peers.get(m.id); S.peers.delete(m.id); count(); if (p) logLine('', p.nick + ' 님이 나갔어요', 'note'); }
+      else if (m.t === 'mv') { const p = S.peers.get(m.id); if (p) { p.x = m.x; p.y = m.y; p.dir = m.d; p.m = m.m; p.at = now; } }
+      else if (m.t === 'st') { const p = S.peers.get(m.id); if (p) p.st = m.s; }
+      else if (m.t === 'me') { const p = S.peers.get(m.p.id); if (p) Object.assign(p, { nick: m.p.nick, av: m.p.av, col: m.p.col }); else if (m.p.id === S.myId) S.me.nick = m.p.nick; }
+      else if (m.t === 'emo') S.emos.set(m.id === S.myId ? S.myId : m.id, { e: m.e, until: now + 2200 });
+      else if (m.t === 'say') {
+        const mine = m.id === S.myId, p = S.peers.get(m.id);
+        const nick = mine ? S.me.nick : p ? p.nick : '?';
+        S.bubbles.set(m.id, { text: m.text, until: now + 6500 });
+        logLine(nick, m.text, mine ? 'mine' : '');
+      } else if (m.t === 'note') logLine('', m.why, 'note');
+      else if (m.t === 'cfg') chatSet(m.chat);
+    }
+    function chatSet(on) {
+      on = on !== false;
+      if (!S.myId || on === S.chatOk) return;
+      chatUi(on, CHAT_OFF);
+      logLine('', on ? '다시 대화할 수 있어요.' : CHAT_OFF, 'note');
+    }
+    // 시트의 「대화」·「함께 보기」 값(list 응답)을 화면에 맞춘다.
+    function settings(r) {
+      if (!started || !r || !url()) return;
+      if (r.live === false && !off) {
+        off = true;
+        clearTimeout(timer);
+        if (ws) ws.close(1000, 'off'); else solo(OFF_WHY);
+      } else if (r.live !== false && off) {
+        off = false; tries = 0;
+        $('#retry').hidden = true;
+        connect();
+      } else if (S.myId) chatSet(r.chat);
+    }
+    function addPeer(p) {
+      S.peers.set(p.id, { id: p.id, nick: p.nick, av: p.av, col: p.col, x: p.x, y: p.y, rx: p.x, ry: p.y, dir: p.d, st: p.st || 0, m: 0, at: 0, walk: 0, moving: false });
+    }
+    function tick(now) {
+      if (!S.myId) return;
+      const moving = S.p.moving;
+      if (S.force || (moving && now - lastSent > 160) || (!moving && sentMoving)) {
+        if (send({ t: 'mv', x: Math.round(S.p.x), y: Math.round(S.p.y), d: S.p.dir, m: moving ? 1 : 0 })) { lastSent = now; sentMoving = moving; S.force = false; }
+      }
+    }
+    // 탭을 3분 넘게 안 보면 연결을 쉬고, 돌아오면 다시 잇는다.
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        hiddenAt = Date.now();
+        setTimeout(() => { if (hiddenAt && Date.now() - hiddenAt >= 180000 && ws) ws.close(1000, 'away'); }, 181000);
+      } else {
+        const away = hiddenAt && !ws && started && !off;
+        hiddenAt = 0;
+        if (away) { tries = 0; connect(); }
+      }
+    });
+    return {
+      start, tick, settings,
+      say: (text) => send({ t: 'say', text }),
+      emo: (e) => send({ t: 'emo', e }),
+      status: (s) => send({ t: 'st', s }),
+      me: () => { if (!send({ t: 'me', nick: S.me.nick, av: S.me.av, col: S.me.col })) return; },
+      _ws: () => ws
+    };
+  })();
+
+  /* ───────── 작은 지도 ───────── */
+
+  const mini = $('#mini'), mg = mini.getContext('2d');
+  let miniBase = null;
+  function drawMiniBase() {
+    miniBase = W.miniMap();
+    const g = miniBase.getContext('2d');
+    W.SPOTS.forEach((s) => {
+      const app = S.bySpot[s.id];
+      g.fillStyle = W.INK; g.fillRect(s.tx * 2, s.ty * 2, 6, 5);
+      g.fillStyle = app ? (W.CANDY[app.color] || W.CANDY.blue).main : '#ffffff';
+      g.fillRect(s.tx * 2 + 1, s.ty * 2 + 1, 4, 3);
+    });
+  }
+  function drawMini() {
+    if (!miniBase) return;
+    mg.imageSmoothingEnabled = false;
+    mg.drawImage(miniBase, 0, 0);
+    // 지금 보이는 곳
+    const vw = view.width / S.Z, vh = view.height / S.Z;
+    mg.strokeStyle = 'rgba(43,33,64,0.7)'; mg.lineWidth = 1;
+    mg.strokeRect(Math.round(S.cam.x / T * 2) + 0.5, Math.round(S.cam.y / T * 2) + 0.5, Math.round(vw / T * 2), Math.round(vh / T * 2));
+    S.peers.forEach((p) => { mg.fillStyle = '#ffffff'; mg.fillRect(Math.round(p.rx / T * 2) - 1, Math.round(p.ry / T * 2) - 2, 3, 3); });
+    const blink = reduce.matches || Math.floor(S.t * 3) % 2;
+    mg.fillStyle = blink ? '#ff3d6e' : '#ffffff';
+    mg.fillRect(Math.round(S.p.x / T * 2) - 2, Math.round(S.p.y / T * 2) - 3, 4, 4);
+  }
+  mini.addEventListener('click', (e) => {
+    const r = mini.getBoundingClientRect();
+    walkTo((e.clientX - r.left) / r.width * W.W * T, (e.clientY - r.top) / r.height * W.H * T);
+  });
+
+  /* ───────── 입력 ───────── */
+
+  const KEYMAP = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
+  function typing(e) { const t = e.target; return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable); }
+  window.addEventListener('keydown', (e) => {
+    if (S.dialogs || typing(e)) return;
+    const dir = KEYMAP[e.code];
+    if (dir) { S.keys.add(dir); e.preventDefault(); return; }
+    if (e.key === 'Shift') { S.run = true; return; }
+    if (e.code === 'KeyE' || e.code === 'Space') { e.preventDefault(); if (!e.repeat) interact(); return; }
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (S.near) interact();
+      else if (S.chatOk) { $('#chat').classList.add('open'); $('#say').focus(); }
+      return;
+    }
+    if (/^Digit[1-6]$/.test(e.code)) { emote(EMOTES[Number(e.code.slice(5)) - 1]); return; }
+    if (e.code === 'KeyF') { e.preventDefault(); openDialog($('#findDlg')); $('#findQ').focus(); }
+  });
+  window.addEventListener('keyup', (e) => {
+    const dir = KEYMAP[e.code];
+    if (dir) S.keys.delete(dir);
+    if (e.key === 'Shift') S.run = false;
+  });
+  window.addEventListener('blur', () => { S.keys.clear(); S.run = false; });
+
+  function worldAt(e) {
+    const r = view.getBoundingClientRect();
+    return { x: S.cam.x + (e.clientX - r.left) * S.dpr / S.Z, y: S.cam.y + (e.clientY - r.top) * S.dpr / S.Z };
+  }
+  function thingAt(p) {
+    let hit = null;
+    for (const th of S.things) {
+      const b = th.box;
+      if (p.x >= b[0] && p.x <= b[2] && p.y >= b[1] && p.y <= b[3]) { if (!hit || th.fy > hit.fy) hit = th; }
+    }
+    return hit;
+  }
+  view.addEventListener('click', (e) => {
+    if (S.dialogs) return;
+    const p = worldAt(e);
+    const th = thingAt(p);
+    if (th) {
+      if (th === S.near) interact(th);
+      else goAndOpen(th);
+    } else walkTo(p.x, p.y);
+  });
+  view.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    const th = thingAt(worldAt(e));
+    S.hover = th;
+    view.style.cursor = th ? 'pointer' : 'default';
+  });
+  view.addEventListener('pointerleave', () => { S.hover = null; });
+
+  // 휴대폰 방향 단추
+  $$('#pad [data-dir]').forEach((b) => {
+    const d = b.dataset.dir;
+    const on = (e) => { e.preventDefault(); S.keys.add(d); b.classList.add('on'); };
+    const offFn = () => { S.keys.delete(d); b.classList.remove('on'); };
+    b.addEventListener('pointerdown', on);
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => b.addEventListener(ev, offFn));
+  });
+  $('#act').addEventListener('click', () => interact());
+  $('#prompt').addEventListener('click', () => interact());
+  $('#findBtn').addEventListener('click', () => { fillFind(); openDialog($('#findDlg')); $('#findQ').focus(); });
+  $('#helpBtn').addEventListener('click', () => openDialog($('#helpDlg')));
+
+  /* ───────── 시작 ───────── */
+
+  function loop(now) {
+    const dt = Math.min(0.05, (now - S.last) / 1000);
+    S.last = now;
+    S.t += dt;
+    if (!S.dialogs) step(dt); else S.p.moving = false;
+    peersStep(dt);
+    camera(dt);
+    live.tick(now);
+    if (!document.hidden && !S.appOpen) { render(); drawMini(); }
+    requestAnimationFrame(loop);
+  }
+
+  async function load() {
+    if (!API) {
+      notice('🎪 곧 개장해요! 선생님이 연결을 마치면 친구들 가판대가 열려요. 지금은 놀이공원을 미리 걸어 볼 수 있어요.', 'soon');
+      build([]);
+      return;
+    }
+    const r = await get({ a: 'list' });
+    if (!r.ok) { notice(r.why || '놀이공원 정보를 불러오지 못했어요.', 'bad'); build([]); return; }
+    S.list = r;
+    if (r.title) { S.title = r.title; $('#parkName').textContent = '🎡 ' + r.title; document.title = r.title; }
+    build(r.apps);
+    if (r.upload === false) $$('.to-upload').forEach((a) => { a.classList.add('off'); a.setAttribute('aria-disabled', 'true'); a.title = '지금은 가판대를 받지 않아요'; });
+  }
+  // 새 가판대가 생기면 1분 안에 지도에 나타난다
+  async function refresh() {
+    if (!API || document.hidden) return;
+    const r = await get({ a: 'list' });
+    if (!r.ok) return;
+    const sig = (list, taken) => list.map((a) => a.id + a.ver + a.spot).join() + '|' + (taken || []).join();
+    const changed = sig(r.apps, r.taken) !== sig(S.apps, S.list && S.list.taken);
+    S.list = r;
+    live.settings(r);
+    if (changed) {
+      const before = new Set(S.apps.map((a) => a.id));
+      build(r.apps);
+      const fresh = r.apps.filter((a) => !before.has(a.id));
+      if (fresh.length && before.size) toast('🎉 새 가판대: ' + fresh.map((a) => a.title + ' (' + a.spot + ')').join(', '));
+    } else S.apps.forEach((a) => { const n = r.apps.find((x) => x.id === a.id); if (n) a.counts = n.counts; });
+  }
+
+  // 주소 끝의 #spot=C3: 그 가판대 앞으로 가서(입장한 뒤) 가판대 창을 연다
+  function hashSpot() {
+    const m = /spot=([A-E][1-8])/.exec(location.hash);
+    if (!m || !W.SPOT[m[1]]) return;
+    const s = W.SPOT[m[1]];
+    teleport(s.fx, s.fy - 2, 3);
+    S.pending = m[1];
+  }
+  function openPending() {
+    const id = S.pending;
+    S.pending = '';
+    if (id && S.bySpot[id] && !document.querySelector('dialog[open]')) openStall(W.SPOT[id]);
+  }
+
+  async function init() {
+    resize();
+    window.addEventListener('resize', resize);
+    $('#meIcon').replaceChildren(iconOf(S.me));
+    if (document.fonts && document.fonts.load) document.fonts.load('12px Galmuri11').catch(() => {});
+    requestAnimationFrame((t) => { S.last = t; loop(t); });
+    await load();
+    hashSpot();
+    if (!S.me.saved) { fillMe(true); openDialog($('#meDlg')); }
+    else { live.start(); openPending(); }
+    window.addEventListener('hashchange', () => { hashSpot(); if (S.me.saved) openPending(); });
+    setInterval(refresh, 60000);
+    S.refresh = refresh;   // 시험용: 1분을 기다리지 않고 다시 읽기
+    view.focus({ preventScroll: true });
+    document.body.classList.add('ready');
+  }
+  if (coarse.matches) document.body.classList.add('touch');
+  init();
+})();
