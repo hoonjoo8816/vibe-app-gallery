@@ -9,14 +9,32 @@
 <title>바이브코딩 놀이공원</title>
 <link rel="preconnect" href="https://script.google.com" crossorigin>
 <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
+<link rel="preconnect" href="https://vibe-park.charlie-st.workers.dev" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="park.css">
 <script src="config.js"></script>
 <script>
-// 가판대 목록은 구글 서버 답이 느려서, 다른 파일을 읽기 전에 가장 먼저 부탁해 둔다(park.js가 받아 쓴다).
-window.PARK_FIRST = window.GALLERY_API ? fetch(GALLERY_API + (GALLERY_API.indexOf('?') >= 0 ? '&' : '?') + 'a=list', { redirect: 'follow', credentials: 'omit', signal: window.AbortSignal && AbortSignal.timeout ? AbortSignal.timeout(30000) : undefined })
-  .then(function (r) { return r.json(); }).catch(function () { return null; }) : null;
+// 가판대 목록은 다른 파일을 읽기 전에 가장 먼저 부탁해 둔다(park.js가 받아 쓴다).
+// Cloudflare 읽기 보관소(GALLERY_READ)에 먼저 묻고, 안 되면 구글 서버(GALLERY_API)에 묻는다. 규칙은 park.js의 viaRead와 같다.
+(function () {
+  var api = window.GALLERY_API, read = window.GALLERY_READ, off = false;
+  window.PARK_FIRST = null;
+  if (!api) return;
+  try { off = sessionStorage.getItem('vg:read-off') === '1'; } catch (e) { off = false; }
+  var url = function (base) { return base + (base.indexOf('?') >= 0 ? '&' : '?') + 'a=list'; };
+  var wait = function () { return window.AbortSignal && AbortSignal.timeout ? AbortSignal.timeout(30000) : undefined; };
+  var direct = function () { return fetch(url(api), { redirect: 'follow', credentials: 'omit', signal: wait() }).then(function (r) { return r.json(); }); };
+  var first = read && !off ? fetch(url(read), { credentials: 'omit', signal: wait() }).then(function (r) {
+    if (r.status === 502) return null;
+    if (!r.ok) throw new Error('read ' + r.status);
+    return r.json();
+  }).catch(function (e) {
+    if (!e || (e.name !== 'TimeoutError' && e.name !== 'AbortError')) { try { sessionStorage.setItem('vg:read-off', '1'); } catch (x) { /* 저장 안 됨 */ } }
+    return null;
+  }) : Promise.resolve(null);
+  window.PARK_FIRST = first.then(function (r) { return r && typeof r === 'object' ? r : direct(); }).catch(function () { return null; });
+})();
 </script>
 <script src="icons.js"></script>
 <script src="checks.js"></script>

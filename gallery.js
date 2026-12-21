@@ -162,7 +162,33 @@
       clearTimeout(timer);
     }
   }
-  const get = (params) => call(API + (API.indexOf('?') >= 0 ? '&' : '?') + new URLSearchParams(params), { method: 'GET' });
+  // 읽기(목록·앱·그림)는 Cloudflare 읽기 보관소(GALLERY_READ)에 먼저 묻는다. 구글 서버보다 빠르고, 한꺼번에 몰려도 버틴다.
+  // 보관소가 막혀 있으면(학교망 차단 등) 이 탭에서는 구글로 바로 묻는다. 보관소가 바쁘다고 하면 이번만 구글로 묻는다.
+  const READ = String(window.GALLERY_READ || '').trim();
+  const READS = { list: 1, app: 1, thumbs: 1 };
+  const readOff = () => { try { return sessionStorage.getItem('vg:read-off') === '1'; } catch (e) { return false; } };
+  const markReadOff = () => { try { sessionStorage.setItem('vg:read-off', '1'); } catch (e) { /* 저장 안 됨 */ } };
+  async function viaRead(params) {
+    if (!READ || !API || !READS[params.a] || readOff()) return null;
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 30000);
+    try {
+      const res = await fetch(READ + (READ.indexOf('?') >= 0 ? '&' : '?') + new URLSearchParams(params), { signal: ctl.signal, credentials: 'omit' });
+      if (res.status === 502) return null;
+      if (!res.ok) { markReadOff(); return null; }
+      const j = await res.json();
+      return j && typeof j === 'object' ? j : null;
+    } catch (e) {
+      if (!e || e.name !== 'AbortError') markReadOff();
+      return null;
+    } finally { clearTimeout(timer); }
+  }
+  // 올리기·고치기·지우기 뒤: 보관소의 목록과 그 앱을 비워 바로 보이게 한다
+  function dropRead(id) {
+    if (!READ || readOff()) return;
+    try { fetch(READ + (READ.indexOf('?') >= 0 ? '&' : '?') + 'a=drop' + (id ? '&id=' + encodeURIComponent(id) : ''), { credentials: 'omit', keepalive: true }).catch(() => {}); } catch (e) { /* 무시 */ }
+  }
+  const get = async (params) => (await viaRead(params)) || call(API + (API.indexOf('?') >= 0 ? '&' : '?') + new URLSearchParams(params), { method: 'GET' });
   // 본문을 글자로 보내면 text/plain이라 브라우저가 미리 묻는 요청(preflight) 없이 보낸다.
   const post = (body) => call(API, { method: 'POST', body: JSON.stringify(body) });
 
@@ -264,7 +290,8 @@
         if (r && r.ok) res = JSON.parse(JSON.stringify(r));   // 바깥 창의 값을 이 창의 값으로 옮긴다
       } catch (e) { res = null; }
     }
-    if (!res) res = /^[a-z0-9]{6}$/.test(id) ? await get({ a: 'app', id: id }) : { ok: false, why: '앱 주소가 올바르지 않아요.' };
+    const ver = /^\d{1,15}$/.test(q.get('v') || '') ? q.get('v') : '';
+    if (!res) res = /^[a-z0-9]{6}$/.test(id) ? await get(ver ? { a: 'app', id: id, v: ver } : { a: 'app', id: id }) : { ok: false, why: '앱 주소가 올바르지 않아요.' };
     if (!res.ok) {
       $('#title').textContent = '볼 수 없는 앱';
       frame.replaceChildren(el('div', { class: 'empty' }, el('p', { text: res.why }), el('a', { class: 'btn', href: './', text: '놀이공원으로 돌아가기' })));
@@ -722,6 +749,7 @@
         if (r.block) { S.check = { block: r.block, hold: [] }; renderCheck(); }
         // 그사이 친구가 그 자리를 먼저 차지했으면 지도를 새로 그리고 다시 고르게 한다
         if (r.taken) {
+          dropRead();
           r.taken.forEach((id) => S.taken.add(id));
           if (!free(S.spot)) { S.spot = ''; $('#spotErr').textContent = r.why; }
           loadMap();
@@ -731,6 +759,7 @@
         sendMsg.className = 'msg bad';
         return;
       }
+      dropRead(r.id || S.target.id);
       const recent = store.get('vg:recent', []).filter((x) => x.id !== (r.id || S.target.id));
       recent.unshift({ id: r.id || S.target.id, title: body.title.trim() });
       store.set('vg:recent', recent.slice(0, 5));
@@ -809,6 +838,7 @@
       const r = await post({ action: 'remove', id: S.target.id, editCode: S.target.editCode });
       $('#deleteYes').disabled = false;
       if (!r.ok) { $('#deleteMsg').textContent = r.why; return; }
+      dropRead(S.target.id);
       store.set('vg:recent', store.get('vg:recent', []).filter((x) => x.id !== S.target.id));
       form.hidden = true;
       $('#deleteConfirm').hidden = true;

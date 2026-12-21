@@ -38,8 +38,36 @@
     get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 저장 안 됨 */ } }
   };
+  // 읽기(목록·앱·그림)는 Cloudflare 읽기 보관소(GALLERY_READ)에 먼저 묻는다. 구글 서버보다 빠르고, 한꺼번에 몰려도 버틴다.
+  // 보관소가 막혀 있으면(학교망 차단 등) 이 탭에서는 구글로 바로 묻는다. 보관소가 바쁘다고 하면 이번만 구글로 묻는다.
+  const READ = String(window.GALLERY_READ || '').trim();
+  const READS = { list: 1, app: 1, thumbs: 1 };
+  const readOff = () => { try { return sessionStorage.getItem('vg:read-off') === '1'; } catch (e) { return false; } };
+  const markReadOff = () => { try { sessionStorage.setItem('vg:read-off', '1'); } catch (e) { /* 저장 안 됨 */ } };
+  async function viaRead(params) {
+    if (!READ || !API || !READS[params.a] || readOff()) return null;
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 30000);
+    try {
+      const res = await fetch(READ + (READ.indexOf('?') >= 0 ? '&' : '?') + new URLSearchParams(params), { signal: ctl.signal, credentials: 'omit' });
+      if (res.status === 502) return null;
+      if (!res.ok) { markReadOff(); return null; }
+      const j = await res.json();
+      return j && typeof j === 'object' ? j : null;
+    } catch (e) {
+      if (!e || e.name !== 'AbortError') markReadOff();
+      return null;
+    } finally { clearTimeout(timer); }
+  }
+  // 올리기·고치기·지우기 뒤: 보관소의 목록과 그 앱을 비워 바로 보이게 한다
+  function dropRead(id) {
+    if (!READ || readOff()) return;
+    try { fetch(READ + (READ.indexOf('?') >= 0 ? '&' : '?') + 'a=drop' + (id ? '&id=' + encodeURIComponent(id) : ''), { credentials: 'omit', keepalive: true }).catch(() => {}); } catch (e) { /* 무시 */ }
+  }
   async function get(params) {
     if (!API) return { ok: false, setup: true };
+    const fast = await viaRead(params);
+    if (fast) return fast;
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), 30000);
     try {
@@ -542,7 +570,7 @@
     let data = null;
     try { data = sessionStorage.getItem(key); } catch (e) { /* 없음 */ }
     if (!data) {
-      const r = await get({ a: 'thumbs', ids: app.id });
+      const r = await get({ a: 'thumbs', ids: app.id, v: app.ver });
       data = r.ok && r.thumbs ? r.thumbs[app.id] || '' : '';
       try { if (data) sessionStorage.setItem(key, data); } catch (e) { /* 가득 참 */ }
     }
@@ -572,7 +600,7 @@
       run.hidden = false;
       run.onclick = () => { d.close(); runApp(app); };
       $('#sNew').hidden = false;
-      $('#sNew').href = 'app.html?id=' + encodeURIComponent(app.id);
+      $('#sNew').href = 'app.html?id=' + encodeURIComponent(app.id) + '&v=' + (app.ver || 0);
       $('#sBuild').hidden = true;
       thumb.hidden = !app.thumb;
       if (app.thumb) {
@@ -609,7 +637,7 @@
   function prefetchApp(app) {
     if (!API || !app) return;
     if (pre && pre.id === app.id && pre.ver === app.ver && Date.now() - pre.at < PRE_MS) return;
-    const p = get({ a: 'app', id: app.id });
+    const p = get({ a: 'app', id: app.id, v: app.ver || 0 });
     pre = { id: app.id, ver: app.ver, at: Date.now(), p };
     p.then((r) => { if (!r || !r.ok) { if (pre && pre.p === p) pre = null; } });
   }
@@ -622,7 +650,7 @@
     const d = $('#appDlg'), f = $('#appFrame');
     rich($('#appTitle'), appIcon(app), app.title + ' · ' + app.nick);
     f.title = app.title + ' (학생 앱)';
-    f.src = 'app.html?id=' + encodeURIComponent(app.id) + '&embed=1';
+    f.src = 'app.html?id=' + encodeURIComponent(app.id) + '&v=' + (app.ver || 0) + '&embed=1';
     S.appOpen = true;
     live.status(1);
     openDialog(d);
