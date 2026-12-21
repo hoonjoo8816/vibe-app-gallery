@@ -893,6 +893,7 @@
         S.force = true;
       } else if (m.t === 'join') { addPeer(m.p); count(); logLine('', m.p.nick + ' 님이 놀러 왔어요', 'note', 'wave'); }
       else if (m.t === 'left') { const p = S.peers.get(m.id); S.peers.delete(m.id); count(); if (p) logLine('', p.nick + ' 님이 나갔어요', 'note'); }
+      else if (m.t === 'mvs') { for (const r of m.p || []) { const p = S.peers.get(r[0]); if (p) { p.x = r[1]; p.y = r[2]; p.dir = r[3]; p.m = r[4]; p.at = now; } } }
       else if (m.t === 'mv') { const p = S.peers.get(m.id); if (p) { p.x = m.x; p.y = m.y; p.dir = m.d; p.m = m.m; p.at = now; } }
       else if (m.t === 'st') { const p = S.peers.get(m.id); if (p) p.st = m.s; }
       else if (m.t === 'me') { const p = S.peers.get(m.p.id); if (p) Object.assign(p, { nick: m.p.nick, av: m.p.av, col: m.p.col }); else if (m.p.id === S.myId) S.me.nick = m.p.nick; }
