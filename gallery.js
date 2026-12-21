@@ -255,7 +255,16 @@
       $('#full').hidden = true;
       return;
     }
-    const res = /^[a-z0-9]{6}$/.test(id) ? await get({ a: 'app', id: id }) : { ok: false, why: '앱 주소가 올바르지 않아요.' };
+    // 놀이공원 창 안이면, 가판대 창을 열 때 미리 받아 둔 앱 파일(ParkPrefetch)을 먼저 쓴다
+    let res = null;
+    if (embed && /^[a-z0-9]{6}$/.test(id)) {
+      try {
+        const p = window.parent.ParkPrefetch && window.parent.ParkPrefetch.take(id);
+        const r = p ? await p : null;
+        if (r && r.ok) res = JSON.parse(JSON.stringify(r));   // 바깥 창의 값을 이 창의 값으로 옮긴다
+      } catch (e) { res = null; }
+    }
+    if (!res) res = /^[a-z0-9]{6}$/.test(id) ? await get({ a: 'app', id: id }) : { ok: false, why: '앱 주소가 올바르지 않아요.' };
     if (!res.ok) {
       $('#title').textContent = '볼 수 없는 앱';
       frame.replaceChildren(el('div', { class: 'empty' }, el('p', { text: res.why }), el('a', { class: 'btn', href: './', text: '놀이공원으로 돌아가기' })));
@@ -274,7 +283,7 @@
     badge.replaceChildren(appIcon(a.emoji));
     badge.style.setProperty('--bg', C.COLORS[a.color] || C.COLORS.blue);
 
-    // 탑승 안내(만든 이유·사용법): 넓은 화면은 처음에 펼치고, 좁은 화면은 접어 둔다
+    // 탑승 안내(만든 이유·사용법): 넓은 화면(놀이공원 창 포함)은 늘 펼친 채로 시작하고, 좁은 화면은 접어 둔다
     (function guide() {
       const intent = String(a.intent || ''), howto = String(a.howto || '');
       if (!intent && !howto) return;
@@ -286,12 +295,8 @@
       $('#howtoPart').hidden = !howto;
       box.hidden = false;
       const set = (open) => { box.classList.toggle('closed', !open); btn.setAttribute('aria-expanded', String(open)); body.hidden = !open; };
-      set(narrow() || embed ? false : !store.get('vg:guide-closed', false));
-      btn.addEventListener('click', () => {
-        const open = btn.getAttribute('aria-expanded') !== 'true';
-        set(open);
-        if (!narrow()) store.set('vg:guide-closed', !open);
-      });
+      set(!narrow());
+      btn.addEventListener('click', () => set(btn.getAttribute('aria-expanded') !== 'true'));
     })();
     frame.replaceChildren(appFrame(res.html, { id: a.id, persist: true, title: a.title + ' (학생 앱)', onFull: () => { cheerMsg.textContent = '이 기기의 저장 공간이 가득 차서 앱의 기록을 남기지 못했어요.'; } }));
 

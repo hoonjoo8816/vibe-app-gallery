@@ -567,6 +567,7 @@
       $('#sIntro').textContent = app.intro;
       $('#sCounts').replaceChildren(...STICKERS.map((s) => el('span', { class: 'count', 'aria-label': s.label + ' 스티커 ' + ((app.counts && app.counts[s.kind]) || 0) + '장' }, PI.el(s.icon), ' ' + ((app.counts && app.counts[s.kind]) || 0))));
       $('#sCounts').hidden = false;
+      prefetchApp(app);
       const run = $('#sRun');
       run.hidden = false;
       run.onclick = () => { d.close(); runApp(app); };
@@ -602,7 +603,22 @@
     openDialog(d);
   }
 
+  // 가판대 창을 열면 앱 파일을 미리 받아 둔다. 「타 보기」로 연 앱 창(app.html)이 ParkPrefetch로 넘겨받는다.
+  let pre = null;
+  const PRE_MS = 120000;
+  function prefetchApp(app) {
+    if (!API || !app) return;
+    if (pre && pre.id === app.id && pre.ver === app.ver && Date.now() - pre.at < PRE_MS) return;
+    const p = get({ a: 'app', id: app.id });
+    pre = { id: app.id, ver: app.ver, at: Date.now(), p };
+    p.then((r) => { if (!r || !r.ok) { if (pre && pre.p === p) pre = null; } });
+  }
+  window.ParkPrefetch = {
+    take(id) { return pre && pre.id === id && Date.now() - pre.at < PRE_MS ? pre.p : null; }
+  };
+
   function runApp(app) {
+    prefetchApp(app);
     const d = $('#appDlg'), f = $('#appFrame');
     rich($('#appTitle'), appIcon(app), app.title + ' · ' + app.nick);
     f.title = app.title + ' (학생 앱)';
@@ -1026,27 +1042,23 @@
     requestAnimationFrame(loop);
   }
 
-  async function load() {
-    if (!API) {
-      notice('곧 개장해요! 선생님이 연결을 마치면 친구들 가판대가 열려요. 지금은 놀이공원을 미리 걸어 볼 수 있어요.', 'soon', 'tent');
-      build([]);
-      return;
-    }
-    const r = await get({ a: 'list' });
-    if (!r.ok) { notice(r.why || '놀이공원 정보를 불러오지 못했어요.', 'bad'); build([]); return; }
+  // 구글 서버(Apps Script)는 답이 몇 초씩 걸린다. 마지막으로 받은 목록을 이 기기에 남겨 두고,
+  // 다음에 들어올 때는 그것으로 지도를 바로 그린 뒤 새 목록이 오면 바꾼다.
+  const LIST_KEY = 'vg:list', LIST_DAYS = 7;
+  function cachedList() {
+    const c = store.get(LIST_KEY, null);
+    return c && c.api === API && c.r && c.r.ok && Array.isArray(c.r.apps) && Date.now() - c.at < LIST_DAYS * 864e5 ? c.r : null;
+  }
+  function applyList(r) {
+    const sig = (list, taken) => list.map((a) => a.id + a.ver + a.spot).join() + '|' + (taken || []).join();
+    const had = !!S.list;
+    const changed = !had || sig(r.apps, r.taken) !== sig(S.apps, S.list.taken);
     S.list = r;
     if (r.title) { S.title = r.title; $('#parkTitle').textContent = r.title; document.title = r.title; }
-    build(r.apps);
-    if (r.upload === false) $$('.to-upload').forEach((a) => { a.classList.add('off'); a.setAttribute('aria-disabled', 'true'); a.title = '지금은 가판대를 받지 않아요'; });
-  }
-  // 새 가판대가 생기면 1분 안에 지도에 나타난다
-  async function refresh() {
-    if (!API || document.hidden) return;
-    const r = await get({ a: 'list' });
-    if (!r.ok) return;
-    const sig = (list, taken) => list.map((a) => a.id + a.ver + a.spot).join() + '|' + (taken || []).join();
-    const changed = sig(r.apps, r.taken) !== sig(S.apps, S.list && S.list.taken);
-    S.list = r;
+    $$('.to-upload').forEach((a) => {
+      a.classList.toggle('off', r.upload === false);
+      if (r.upload === false) { a.setAttribute('aria-disabled', 'true'); a.title = '지금은 가판대를 받지 않아요'; } else { a.removeAttribute('aria-disabled'); a.removeAttribute('title'); }
+    });
     live.settings(r);
     if (changed) {
       const before = new Set(S.apps.map((a) => a.id));
@@ -1054,6 +1066,32 @@
       const fresh = r.apps.filter((a) => !before.has(a.id));
       if (fresh.length && before.size) toast('새 가판대: ' + fresh.map((a) => a.title + ' (' + a.spot + ')').join(', '), 'party');
     } else S.apps.forEach((a) => { const n = r.apps.find((x) => x.id === a.id); if (n) a.counts = n.counts; });
+    store.set(LIST_KEY, { at: Date.now(), api: API, r });
+  }
+  async function load() {
+    if (!API) {
+      notice('곧 개장해요! 선생님이 연결을 마치면 친구들 가판대가 열려요. 지금은 놀이공원을 미리 걸어 볼 수 있어요.', 'soon', 'tent');
+      build([]);
+      return;
+    }
+    // index.html 머리에서 미리 보낸 요청(PARK_FIRST)이 있으면 그 답을 쓴다
+    let r = null;
+    try { r = window.PARK_FIRST ? await window.PARK_FIRST : null; } catch (e) { r = null; }
+    window.PARK_FIRST = null;
+    if (!r || typeof r !== 'object') r = await get({ a: 'list' });
+    if (!r.ok) {
+      if (S.list) toast('새 가판대 목록을 받지 못했어요. 지난번 지도를 보여 줘요.');
+      else { notice(r.why || '놀이공원 정보를 불러오지 못했어요.', 'bad'); build([]); }
+      return;
+    }
+    applyList(r);
+    S.fresh = true;
+  }
+  // 새 가판대가 생기면 1분 안에 지도에 나타난다
+  async function refresh() {
+    if (!API || document.hidden) return;
+    const r = await get({ a: 'list' });
+    if (r.ok) applyList(r);
   }
 
   // 주소 끝의 #spot=C3: 그 가판대 앞으로 가서(입장한 뒤) 가판대 창을 연다
@@ -1066,8 +1104,10 @@
   }
   function openPending() {
     const id = S.pending;
+    if (!id || !S.list) return;
+    if (!S.bySpot[id] && !S.fresh) return;   // 저장해 둔 목록에 없는 가판대(방금 세운 가판대 등)는 새 목록을 기다린다
     S.pending = '';
-    if (id && S.bySpot[id] && !document.querySelector('dialog[open]')) openStall(W.SPOT[id]);
+    if (S.bySpot[id] && !document.querySelector('dialog[open]')) openStall(W.SPOT[id]);
   }
 
   async function init() {
@@ -1076,14 +1116,22 @@
     $('#meIcon').replaceChildren(iconOf(S.me));
     if (document.fonts && document.fonts.load) document.fonts.load('12px Galmuri11').catch(() => {});
     requestAnimationFrame((t) => { S.last = t; loop(t); });
-    await load();
+    const cached = API ? cachedList() : null;
+    if (cached) { applyList(cached); document.body.classList.add('cached'); }
+    const fresh = load();
+    if (!cached) $('#parkName').classList.add('loading');
     hashSpot();
+    // 캐릭터 고르기와 실시간 방 연결은 목록을 기다리지 않는다
     if (!S.me.saved) { fillMe(true); openDialog($('#meDlg')); }
-    else { live.start(); openPending(); }
+    else live.start();
     window.addEventListener('hashchange', () => { hashSpot(); if (S.me.saved) openPending(); });
     setInterval(refresh, 60000);
     S.refresh = refresh;   // 시험용: 1분을 기다리지 않고 다시 읽기
     view.focus({ preventScroll: true });
+    if (cached && S.me.saved) openPending();
+    await fresh;
+    $('#parkName').classList.remove('loading');
+    if (S.me.saved) openPending();   // 새 목록에만 있는 가판대도 연다
     document.body.classList.add('ready');
   }
   if (coarse.matches) document.body.classList.add('touch');
