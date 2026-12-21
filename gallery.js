@@ -366,22 +366,23 @@
       if (busy[kind]) return;
       if (!res.stickers) { cheerMsg.textContent = '지금은 스티커를 받지 않아요.'; return; }
       const on = !mine.has(kind);
-      const before = Object.assign({}, counts);
+      const before = counts[kind];
       if (on) mine.add(kind); else mine.delete(kind);
       counts[kind] = Math.max(0, counts[kind] + (on ? 1 : -1));
       saveMine();
       paint();
-      if (on) FX.burst(buttons[kind], STICKERS.find((s) => s.kind === kind).icon);
+
       busy[kind] = true;
       const r = await post({ action: 'sticker', id: a.id, kind: kind, on: on, device: device(), code: store.get('vg:cheer-code', '') });
       busy[kind] = false;
       if (r.ok) {
         counts = Object.assign(counts, r.counts);
-        cheerMsg.textContent = on ? '응원을 붙였어요! 만든 친구에게 힘이 돼요.' : '스티커를 뗐어요.';
+        if (on && r.added === true) FX.burst(buttons[kind], STICKERS.find((s) => s.kind === kind).icon);
+        cheerMsg.textContent = on && r.added === false ? '이미 붙인 스티커예요.' : on ? '응원을 붙였어요! 만든 친구에게 힘이 돼요.' : '스티커를 뗐어요.';
       } else {
         if (on) mine.delete(kind); else mine.add(kind);
         saveMine();
-        counts = before;
+        counts[kind] = before;
         cheerMsg.textContent = r.why;
         if (r.needCode) { pending = kind; $('#codebox').hidden = false; $('#cheerCode').focus(); }
       }
@@ -482,7 +483,7 @@
       return;
     }
     const W = window.ParkWorld;
-    const S = { mode: 'new', html: '', thumb: '', check: null, cls: '', code: '', target: null, busy: false, token: 0, emoji: C.EMOJIS[0], color: 'blue', touched: {},
+    const S = { mode: 'new', stallType: 'arcade', shapesReady: false, html: '', thumb: '', check: null, cls: '', code: '', target: null, busy: false, token: 0, emoji: C.EMOJIS[0], color: 'blue', touched: {},
       avatar: Math.floor(Math.random() * C.AVATARS), spot: '', want: (new URLSearchParams(location.search).get('spot') || '').toUpperCase(), apps: [], taken: new Set(), mapReady: false };
     const form = $('#appForm'), sendBtn = $('#send'), sendMsg = $('#sendMsg');
 
@@ -590,7 +591,23 @@
       g.clearRect(0, 0, cv.width, cv.height);
       g.drawImage(a, Math.round((cv.width - a.width * scale) / 2), Math.round((cv.height - a.height * scale) / 2), a.width * scale, a.height * scale);
     }
+    const shapes = $('#shapes');
+    function makeShapes() {
+      const types = C.STALL_TYPES.slice();
+      if (S.target && S.target.legacy) types.unshift('');
+      shapes.replaceChildren(...types.map((type) => el('button', { type: 'button', 'data-v': type,
+        onclick: () => { S.stallType = type; pickers(); drawCard(); validate(); } },
+        el('canvas', { width: 50, height: 50, 'aria-hidden': 'true' }), el('span', { text: W.SHOP_NAMES[type] || '기존 천막' }))));
+    }
     function pickers() {
+      $$('button', shapes).forEach((b) => {
+        const type = b.dataset.v;
+        b.setAttribute('aria-pressed', String(type === S.stallType));
+        const g = $('canvas', b).getContext('2d'), art = W.stallArt(S.color, 'stall', type);
+        g.clearRect(0,0,50,50);
+        W.drawStall(g,0,0,art,S.avatar,S.color);
+        PI.draw(g,PI.ofEmoji(S.emoji, 'bulb'),18,34,1);
+      });
       $$('button', emojis).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === S.emoji)));
       $$('button', colors).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === S.color)));
       $$('button', animals).forEach((b) => { b.setAttribute('aria-pressed', String(Number(b.dataset.v) === S.avatar)); sprite($('canvas', b), Number(b.dataset.v), S.color, 2); });
@@ -602,7 +619,7 @@
 
     function fields() {
       return { nick: $('#nick').value, title: $('#title').value, intro: $('#intro').value, shout: $('#shout').value, intent: $('#intent').value, howto: $('#howto').value,
-        emoji: S.emoji, color: S.color, avatar: S.avatar, spot: S.spot };
+        emoji: S.emoji, color: S.color, avatar: S.avatar, spot: S.spot, ...(S.shapesReady ? { stallType: S.stallType } : {}) };
     }
     // 가판대 미리보기: 지도와 같은 픽셀 그림 위에 간판 그림과 말풍선을 얹는다
     function drawCard() {
@@ -612,10 +629,8 @@
       g.fillStyle = '#93d46c'; g.fillRect(0, 0, cv.width, cv.height);
       g.fillStyle = '#f7e8cb'; g.fillRect(0, 60, cv.width, cv.height - 60);
       g.fillStyle = 'rgba(43,33,64,.18)'; g.fillRect(9, 58, 50, 3);
-      const art = W.stallArt(S.color, 'stall');
-      g.drawImage(art.back, 9, 11);
-      W.drawAvatar(g, 34, 46, S.avatar, S.color, 0, 0);
-      g.drawImage(art.front, 9, 11);
+      const art = W.stallArt(S.color, 'stall', S.shapesReady ? S.stallType : '');
+      W.drawStall(g, 9, 11, art, S.avatar, S.color);
       $('#stallEmoji').replaceChildren(appIcon(f.emoji));
       $('#stallShout').textContent = f.shout || '말풍선에 쓸 말';
       $('#stallShout').classList.toggle('empty', !f.shout);
@@ -656,16 +671,44 @@
       if (s) { pin.style.left = (s.cx / (W.W * W.T) * 100) + '%'; pin.style.top = (s.y / (W.H * W.T) * 100) + '%'; }
       if (S.spot) rich($('#spotNow'), zoneIcon(S.spot), zoneName(S.spot) + ' · ' + S.spot + ' 자리를 골랐어요.'); else $('#spotNow').textContent = '아직 자리를 고르지 않았어요.';
     }
+    let mapRequest = 0;
+    $('#retryMap').addEventListener('click', loadMap);
     async function loadMap() {
+      S.mapReady = false;
+      $('#retryMap').hidden = true;
+      validate();
+      const request = ++mapRequest;
       $('#spotNow').textContent = '놀이공원 지도를 불러오는 중이에요…';
       const r = await get({ a: 'list' });
-      if (r.ok) { S.apps = r.apps || []; S.taken = new Set((r.taken || []).concat(S.apps.map((a) => a.spot)).filter(Boolean)); }
+      if (request !== mapRequest) return;
+      // 이전 서버가 선택값을 조용히 버리는 일을 막는다.
+      S.shapesReady = !!(r.ok && r.stallTypes);
+      $('#shapeField').hidden = !S.shapesReady;
+      if (!r.ok) {
+        $('#spotNow').textContent = '지도 불러오기 실패';
+        $('#spotErr').textContent = '지도를 받지 못했어요. 자리와 가판대 모양을 다시 불러와 주세요.';
+        $('#retryMap').hidden = false;
+        return;
+      }
+      $('#retryMap').hidden = true;
+      $('#spotErr').textContent = '';
+      if (S.shapesReady) { makeShapes(); pickers(); }
+      S.apps = r.apps || []; S.taken = new Set((r.taken || []).concat(S.apps.map((a) => a.spot)).filter(Boolean));
       const mine = own();
       const cv = $('#spotCanvas');
-      const snap = W.snapshot(S.apps.filter((a) => a.spot !== mine));
+      const reserved = new Set((r.taken || []).filter((id) => id !== mine));
+      const snap = W.snapshot(S.apps.filter((a) => a.spot !== mine), 0, { reserved });
+      const ctx = snap.getContext('2d');
+      ctx.font = 'bold 20px Galmuri11, monospace'; ctx.textAlign = 'center';
+      W.SPOTS.forEach((s) => {
+        ctx.fillStyle = W.INK; ctx.fillRect(s.cx - 19, s.y + 45, 38, 25);
+        ctx.fillStyle = free(s.id) ? '#fff39e' : '#c5c4d5';
+        ctx.fillText(s.id,s.cx,s.y+65);
+      });
       cv.width = snap.width; cv.height = snap.height;
       cv.getContext('2d').drawImage(snap, 0, 0);
       S.mapReady = true;
+      if (S.spot && !free(S.spot)) S.spot = '';
       if (!S.spot && S.want && free(S.want)) S.spot = S.want;
       if (S.want && S.taken.has(S.want) && S.want !== mine) $('#spotErr').textContent = S.want + ' 자리는 그사이 친구가 가판대를 세웠어요. 다른 빈 자리를 골라 주세요.';
       paintSpots(); drawCard(); validate();
@@ -699,8 +742,10 @@
           cnt.classList.toggle('over', text.length > C.LIMIT[k] || (text && text.split('\n').length > C.LIMIT.textLines));
         }
       });
-      ['avatar', 'spot'].forEach((k) => { const e = errs.find((x) => x.field === k); if (e) problems.push(e.msg); });
-      if (S.spot) $('#spotErr').textContent = '';
+      ['avatar', 'spot', 'stallType'].forEach((k) => { const e = errs.find((x) => x.field === k); if (e) problems.push(e.msg); });
+      if (!S.mapReady) problems.push('지도에서 자리를 확인한 뒤 올릴 수 있어요.');
+      else if (S.spot && !free(S.spot)) problems.push('친구가 먼저 고른 자리예요. 다른 자리를 골라 주세요.');
+      else if (S.spot) $('#spotErr').textContent = '';
       if (!$('#agree').checked) problems.push('공개 확인란에 체크해 주세요.');
       sendBtn.disabled = S.busy || problems.length > 0;
       if (!S.busy) { sendMsg.textContent = problems[0] || ''; sendMsg.className = 'msg'; }
@@ -717,6 +762,7 @@
       loadMap();
     }
     function resetForm() {
+      S.mapReady = false; S.stallType = 'arcade'; S.shapesReady = false; $('#shapeField').hidden = true; mapRequest++;
       S.html = ''; S.thumb = ''; S.check = null; S.token++; S.target = null;
       ALL_FIELDS.forEach((k) => { $('#' + k).value = ''; $('#' + k).removeAttribute('aria-invalid'); });
       S.touched = {};
@@ -826,6 +872,8 @@
       S.color = C.COLORS[r.app.color] ? r.app.color : 'blue';
       $('#shout').value = r.app.shout || '';
       if (C.validAvatar(r.app.avatar)) S.avatar = Number(r.app.avatar);
+      S.stallType = C.STALL_TYPES.includes(r.app.stallType) ? r.app.stallType : '';
+      S.target.legacy = !S.stallType;
       S.spot = S.target.spot;
       msg.textContent = '찾았어요: ' + r.app.title + ' · ' + r.note;
       msg.className = 'msg good';

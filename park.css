@@ -121,7 +121,7 @@ kbd {
 /* ───────── 작은 지도 ───────── */
 
 .mini-box {
-  position: fixed; right: 14px; top: 70px; z-index: 3;
+  position: fixed; right: 14px; bottom: 48px; z-index: 3;
   padding: 3px; background: var(--ink); border-radius: 8px; line-height: 0;
 }
 #mini { width: 198px; height: 150px; image-rendering: pixelated; border-radius: 4px; cursor: crosshair; }
@@ -445,3 +445,89 @@ dialog.appdlg[open] { display: flex; }
   .tpanel { top: 110px; right: 8px; }
   body.teaching .mini-box { display: none; }
 }
+
+/* 접힘은 화면 배치만 바꾼다. 연결 및 교사 설정은 각각 hidden 속성으로 관리한다. */
+#chatFold, .mini-tools button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  color: var(--ink); font: 13px/1.3 var(--pix); background: var(--cream);
+  min-height: 32px; padding: 4px 8px; border: 0; border-radius: 6px;
+}
+#chatFold:hover, .mini-tools button:hover { background: #ffec8d; }
+.chat { background: var(--paper); }
+.chat.folded { width: fit-content; max-width: min(330px, 90vw); padding: 4px; }
+.chat.folded :is(.log,.say,.emotes,#chatHide) { display: none; }
+.chat.paused .chat-off { color: #76274a; padding: 4px 6px; line-height: 1.5; background: #ffe8d0; border-radius: 6px; }
+body.touch .chat.folded.paused { display: flex; bottom: calc(177px + var(--safe-b)); }
+body.touch .chat.folded.paused .chat-head { display: none; }
+.mini-tools { display: flex; justify-content: space-between; gap: 3px; }
+.mini-tools button { flex: 1 0 auto; min-height: 30px; font-size: 12px; }
+#miniZoom { background: var(--yellow); }
+#mini { display: block; margin-top: 3px; width: 165px; height: auto; }
+.mini-box.big #mini { width: min(330px, 76vw, 59dvh); }
+#miniBox:has(#mini[hidden]) { width: auto; }
+#skipFly, #zoneName {
+  position: fixed; z-index: 4; left: 50%; transform: translateX(-50%); margin: 0;
+}
+#skipFly { bottom: max(16vh, 90px); min-height: 42px; }
+#zoneName {
+  top: 78px; padding: 8px 18px; background: var(--ink); color: #fff5ce;
+  font-size: 15px; text-align: center; white-space: nowrap; pointer-events: none;
+}
+.ann-bar:not([hidden]) ~ #zoneName, .notice:not([hidden]) ~ #zoneName, .toast:not([hidden]) ~ #zoneName { display: none; }
+#teachPanel { background: #fff8e9; top: var(--panel-top, 120px); max-height: calc(100dvh - var(--panel-top, 120px) - 28px); }
+.ann-bar { max-height: 31dvh; overflow: auto; }
+body.teaching #miniBox { display: none; }
+#stallDlg { background: #fffdf8; }
+#stallDlg .dlg-head { background: #f8edcf; border-bottom: 2px solid var(--ink); }
+#stallDlg .intro { font: 18px/1.55 Jua, var(--font); color: #382f59; }
+#stallDlg .shout { background: #fff5ba; }
+#stallDlg .thumb { max-height: 32dvh; width: 100%; }
+#stallDlg .thumb img { object-fit: contain; min-height: 0; }
+#sRun, #meGo { background: #a73669; color: white; }
+#sRun { flex-grow: 1; }
+#sRun:hover, #meGo:hover { background: #8c2955; }
+#sIntro, #sShout, #sBy, #sTitle { overflow-wrap: anywhere; }
+#meDlg .dlg-head { background: #c9efff; }
+#chat.open { z-index: 6; max-height: calc(95dvh - var(--keyboard, 0px)); overflow-y: auto; }
+@media (max-width:1100px) {
+  #zoneName { top: 116px; }
+  #miniBox { top: 106px; right: 8px; bottom: auto; }
+  #mini { width: 132px; }
+  #annBar:not([hidden]) ~ #miniBox { visibility: hidden; }
+}
+@media (max-width:760px) {
+  .tools { flex-shrink: 0; flex-wrap: nowrap; }
+  .brand { gap: 5px; }
+  .brand .plate { font-size: clamp(11px, 3.25vw, 14px); padding-inline: 6px; }
+  .brand .who { font-size: 10px; }
+  #miniBox, body:not(.touch) #miniBox { top: 64px; bottom: auto; }
+  #miniBox { z-index: 5; }
+  #miniBox:has(#mini:not([hidden])) { top: 99px; }
+  .mini-tools button { min-height: 36px; }
+  #zoneName { top: 105px; font-size: 13px; }
+  #skipFly { bottom: 32vh; }
+  .chat.folded { bottom: 12px; }
+  .hint { display: none; }
+  body.touch .prompt { max-width: calc(100vw - 20px); }
+  body.touch .chat.open { left: 8px; bottom: calc(var(--keyboard, 0px) + 12px + var(--safe-b)); width: calc(100vw - 16px); }
+  body.touch:has(.chat.open:not([hidden])) :is(.pad,.touch-side,.prompt) { visibility: hidden; }
+  .say input { font-size: 16px; }
+}
+@media (max-height:560px) {
+  #miniBox, body:not(.touch) #miniBox { display: block; top: 68px; bottom: auto; right: 10px; }
+  #mini { width: 132px; }
+  .mini-box.big #mini { width: min(230px, 57dvh); }
+  .hint { display: none; }
+  #zoneName { top: 73px; }
+  .pad { width: 126px; height: 126px; grid-template-columns: repeat(3,42px); grid-template-rows: repeat(3,42px); }
+  body.touch .prompt { bottom: 16px; max-width: calc(100vw - 310px); }
+  body.touch .chat.open, body.touch .chat.folded.paused { left: 50%; transform: translateX(-50%); bottom: calc(var(--keyboard,0px) + 12px); }
+  body.touch .chat.open { width: min(460px, 94vw); }
+  #miniBox:has(#mini:not([hidden])) { right: 108px; }
+  .chat .log { height: 64px; }
+}
+body.keyboard :is(.pad,.touch-side,#miniBox,.prompt,.hint) { visibility: hidden; }
+body.keyboard #chat.open { bottom: calc(var(--keyboard,0px) + 8px); }
+body.keyboard #chat.open .emotes { display: none; }
+body.keyboard #chat.open .log { min-height: 0; flex: 1 1 48px; }
+body.keyboard #chat.open .say { flex: none; }

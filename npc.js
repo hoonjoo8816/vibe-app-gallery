@@ -367,6 +367,15 @@ window.ParkNPC = (function () {
     const dx = FT.cx / T - 0.5 - tx, dy = FT.cy / T - 0.5 - ty;
     AROUND.push({ id: 'f' + tx + '_' + ty, kind: 'fountain', x: (tx + 0.5) * T, y: (ty + 0.5) * T + 4, face: Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0) });
   }
+  const BENCH = W.BENCHES.map((p,i) => ({ id:'bench'+i, kind:'bench', x:(p.tx+1)*T, y:(p.ty+1)*T+9, face:0 }));
+  const QUEUE = [];
+  W.ZONES.forEach((zone) => {
+    const a=zone.area, x=zone.side==='left'?a.x1+1:a.x0-1;
+    for(let k=0;k<3;k++) {
+      const y=a.y0+6+k;
+      if(free(x,y)) QUEUE.push({id:'line'+zone.id+k,kind:'queue',zone,x:(x+.5)*T,y:(y+.5)*T+4,face:k?3:zone.side==='left'?1:2});
+    }
+  });
   const AUDIENCE = [];
   for (let tx = S.tx0; tx <= S.tx1 - 1; tx += 2) AUDIENCE.push({ id: 'a' + tx, kind: 'stage', x: (tx + 0.5) * T + 4, y: S.front + 2.5 * T + 4, face: 3 });
   const CART = W.CART;
@@ -393,7 +402,7 @@ window.ParkNPC = (function () {
     const place = (n, tg) => { n.x = tg.x; n.y = tg.y; n.dir = tg.face; n.target = tg; taken.add(tg.id); };
 
     // 방문객: 서로 다른 곳에서 시작
-    const starts = SPOTS.concat(RIDES).sort(() => Math.random() - 0.5);
+    const starts = QUEUE.slice(0,2).concat(BENCH.slice(0,1), RIDES.concat(AROUND).sort(() => Math.random() - 0.5));
     LOOKS.visitors.forEach((look, i) => { const n = mk('visitor', look, { speed: rand(30, 42), wait: rand(0, 6) }); place(n, starts[i]); });
     // 꼬마 탐험대: 인솔 선생님이 앞장서고, 아이들은 선생님이 지나간 길을 줄지어 따라간다
     const guide = mk('guide', LOOKS.guide, { speed: 30, trail: [], plate: '꼬마 탐험대', icon: 'flag' });
@@ -431,13 +440,16 @@ window.ParkNPC = (function () {
       else if (n.type === 'guide') pool = Math.random() < 0.7 ? RIDES : AROUND.concat(AUDIENCE.slice(1, 3));
       else {
         const r = Math.random(), withApp = SPOTS.filter((s) => opts.bySpot()[s.spot.id]);
-        pool = r < 0.45 ? (withApp.length && Math.random() < 0.8 ? withApp : SPOTS) : r < 0.7 ? RIDES : r < 0.82 ? AROUND : r < 0.93 ? AUDIENCE : CARTSPOT;
+        pool = r < .35 && withApp.length ? withApp : r < .45 ? RIDES : r < .58 ? QUEUE :
+          r < .7 ? BENCH : r < .82 ? AROUND : r < .93 ? AUDIENCE : CARTSPOT;
       }
       for (let k = 0; k < 8; k++) {
-        const tg = pick(pool);
+        const tg = pool===QUEUE ? pool.find((x)=>!taken.has(x.id) && x!==n.target) : pick(pool);
+        if (!tg) break;
         if (taken.has(tg.id) || tg === n.target) continue;
         const r = route(n.x, n.y, tg.x, tg.y);
         if (!r) continue;
+        n.photo = 0;
         n.path = r; n.target = tg; taken.add(tg.id);
         return true;
       }
@@ -464,6 +476,8 @@ window.ParkNPC = (function () {
     function arrive(n, t) {
       n.moving = false;
       if (n.target) n.dir = n.target.face;
+      if (n.target?.kind==='cart') n.candyUntil=t+38;
+      if (n.type==='visitor' && ['ride','fountain'].includes(n.target?.kind) && Math.random()<.6) n.photo=t+3;
       n.wait = t + (n.type === 'robot' ? rand(2, 5) : n.type === 'guide' ? rand(4, 8) : rand(5, 11));
       if (Math.random() < 0.55) speak(n, t, lineAt(n));
     }
@@ -476,6 +490,9 @@ window.ParkNPC = (function () {
         const app = opts.bySpot()[tg.spot.id];
         return app ? fill(pick(SAY.stallApp), { t: app.title, n: app.nick }) : pick(SAY.stallEmpty);
       }
+      if (tg.kind === 'bench') return '여기서 잠깐 쉬어 가야지.';
+      if (tg.kind === 'queue') return '다음은 우리 차례야!';
+      if (n.photo) return '하나, 둘, 셋! 찰칵!';
       if (tg.kind === 'ride') return fill(pick(SAY.ride), { r: tg.zone.name });
       return pick(SAY[tg.kind] || SAY.walk);
     }
@@ -557,9 +574,23 @@ window.ParkNPC = (function () {
       }
       const left = n.dir === 1;
       if (n.type === 'idol') { drawPerson(g, x, y + (n.bounce || 0), n.look, 0, n.bounce ? 1 : 0, n.pose); return; }
-      drawPerson(g, x, y, n.look, n.dir, frame, n.pose || 0);
+      if (n.type==='visitor' && !n.path.length && n.target?.kind==='bench') {
+        drawPerson(g,x,y-11,n.look,0,0,0);
+        rect(g,x-5,y-13,4,3,INK);rect(g,x+2,y-13,4,3,INK);
+        return;
+      }
+      const wave=!calm && n.type==='visitor' && !n.moving &&
+        (n.hold>t || n.target?.kind==='stage') && Math.floor(t*3)%2;
+      drawPerson(g, x, y, n.look, n.dir, frame, wave?2:n.pose || 0);
+      if(!calm && n.photo>t) {
+        const dx=x+(left?-9:4);
+        rect(g,dx,y-16,8,6,INK);ellipse(g,dx+4,y-13,2,2,'#8dddef');
+        if(n.photo-t>1.15 && n.photo-t<1.45) {
+          rect(g,dx+4,y-22,1,7,'#fff');rect(g,dx+1,y-19,7,1,'#fff');
+        }
+      }
       if (n.look.balloon != null && n.dir !== 3) drawBalloon(g, x, y, BALLOONS[n.look.balloon], t, calm, left);
-      if (n.look.candy && n.dir !== 3) drawCandy(g, x, y, left);
+      if ((n.look.candy || n.candyUntil>t) && n.dir !== 3) drawCandy(g, x, y, left);
       if (n.type === 'guide') drawFlag(g, x, y, t, calm, left);
     }
     function stageFx(g, ox, oy, t, calm) {
@@ -618,7 +649,7 @@ window.ParkNPC = (function () {
       if (n.type !== 'vendor') n.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0);
       n.hold = t + 4;
       if (n.type === 'kid' || n.type === 'guide') { guide.hold = t + 4; kids.forEach((k) => { k.hold = t + 4; }); }
-      if (n.type === 'robot') { speak(n, t, '삐빅! 추천 가판대를 찾았어요'); return { bot: true }; }
+      if (n.type === 'robot') { speak(n, t, opts.apps().length ? '삐빅! 추천 가판대를 찾았어요' : '삐빅! 첫 가판대를 기다려요'); return { bot: true }; }
       if (n.type === 'vendor') {
         const col = BALLOONS[balloonNext]; balloonNext = (balloonNext + 1) % BALLOONS.length;
         speak(n, t, pick(SAY.talkVendor)); vendor.pose = 2;

@@ -88,6 +88,7 @@
         <p class="field-err" id="titleErr"></p>
         <label>한 줄 소개<input id="intro" maxlength="60" autocomplete="off" placeholder="누구의 어떤 불편을 줄여 주나요?"></label>
         <p class="field-err" id="introErr"></p>
+        <fieldset id="shapeField" hidden><legend>가판대 모양</legend><div class="animals shapes" id="shapes"></div></fieldset>
         <fieldset><legend>가판대를 지킬 동물 친구</legend><div class="animals" id="animals"></div></fieldset>
         <div class="text-top"><label for="shout">말풍선</label><span class="counter" id="shoutCount">0 / 20</span></div>
         <input id="shout" maxlength="20" autocomplete="off" placeholder="예: 시간표 보고 가세요!" aria-describedby="shoutHelp shoutErr">
@@ -127,6 +128,7 @@
 
     <h2><span class="step-n" style="--c:var(--purple)">5</span> 가판대 자리</h2>
     <p class="hint">놀이공원 지도에서 빈 자리를 골라요. 이미 가판대가 선 자리는 고를 수 없어요. 지도를 눌러도 가까운 빈 자리가 골라져요.</p>
+    <button type="button" class="btn" id="retryMap" hidden>지도 다시 불러오기</button>
     <div class="spot-map">
       <canvas id="spotCanvas" width="1056" height="800" role="img" aria-label="놀이공원 지도. 아래 자리 단추로 골라요."></canvas>
       <span class="spot-pin" id="spotPin" hidden aria-hidden="true">내 자리</span>

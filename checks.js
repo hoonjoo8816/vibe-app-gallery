@@ -20,6 +20,7 @@ var GalleryChecks = (function () {
   // 놀이공원 가판대 자리: 구역 A~E, 구역마다 1~8번. 지도(world.js)도 같은 표를 쓴다.
   var ZONES = 'ABCDE';
   var PER_ZONE = 8;
+  var STALL_TYPES = ['arcade', 'lab', 'cafe', 'bookshop', 'space', 'magic', 'store', 'workshop'];
   var SPOTS = [];
   for (var zi = 0; zi < ZONES.length; zi++) for (var zn = 1; zn <= PER_ZONE; zn++) SPOTS.push(ZONES.charAt(zi) + zn);
   var AVATARS = 8;   // 동물 캐릭터 수(world.js의 그림 순서와 같다)
@@ -270,6 +271,8 @@ var GalleryChecks = (function () {
     if (!intro || intro.length > LIMIT.intro || CTRL.test(intro)) errors.push({ field: 'intro', msg: '한 줄 소개를 ' + LIMIT.intro + '자 안으로 써 주세요.' });
     if (EMOJIS.indexOf(f.emoji) < 0) errors.push({ field: 'emoji', msg: '카드 이모지를 골라 주세요.' });
     if (!Object.prototype.hasOwnProperty.call(COLORS, f.color)) errors.push({ field: 'color', msg: '가판대 색을 골라 주세요.' });
+    var stallType = Object.prototype.hasOwnProperty.call(f, 'stallType') ? f.stallType : '';
+    if (stallType !== '' && STALL_TYPES.indexOf(stallType) < 0) errors.push({ field: 'stallType', msg: '가판대 모양을 다시 골라 주세요.' });
     if (!validAvatar(f.avatar)) errors.push({ field: 'avatar', msg: '가판대를 지킬 캐릭터를 골라 주세요.' });
     if (!validSpot(f.spot)) errors.push({ field: 'spot', msg: '놀이공원 지도에서 가판대 자리를 골라 주세요.' });
     if (shout.length < LIMIT.shoutMin || shout.length > LIMIT.shout || CTRL.test(shout)) errors.push({ field: 'shout', msg: '말풍선은 ' + LIMIT.shoutMin + '~' + LIMIT.shout + '자로 써 주세요.' });
@@ -290,7 +293,7 @@ var GalleryChecks = (function () {
       if (kind) errors.push({ field: p[0], msg: kind + '처럼 보이는 내용이 있어요. 연락처·개인정보는 지워 주세요.' });
     });
     return { errors: errors, clean: { nick: nick, title: title, intro: intro, intent: intent, howto: howto, emoji: f.emoji, color: f.color,
-      shout: shout, spot: validSpot(f.spot) ? f.spot : '', avatar: validAvatar(f.avatar) ? String(Number(f.avatar)) : '' } };
+      shout: shout, stallType: STALL_TYPES.indexOf(stallType) >= 0 ? stallType : '', spot: validSpot(f.spot) ? f.spot : '', avatar: validAvatar(f.avatar) ? String(Number(f.avatar)) : '' } };
   }
 
   function validSpot(s) {
@@ -334,7 +337,7 @@ var GalleryChecks = (function () {
   }
 
   return {
-    LIMIT: LIMIT, KINDS: KINDS, REASONS: REASONS, EMOJIS: EMOJIS, COLORS: COLORS, ZONES: ZONES, PER_ZONE: PER_ZONE, SPOTS: SPOTS, AVATARS: AVATARS,
+    LIMIT: LIMIT, KINDS: KINDS, REASONS: REASONS, EMOJIS: EMOJIS, COLORS: COLORS, ZONES: ZONES, PER_ZONE: PER_ZONE, SPOTS: SPOTS, STALL_TYPES: STALL_TYPES, AVATARS: AVATARS,
     checkHtml: checkHtml, checkFields: checkFields, validNick: validNick, validThumb: validThumb, validSpot: validSpot, validAvatar: validAvatar,
     cleanLine: cleanLine, cleanText: cleanText, cleanChat: cleanChat, cleanNick: cleanNick, utf8Bytes: utf8Bytes, badWord: badWord
   };

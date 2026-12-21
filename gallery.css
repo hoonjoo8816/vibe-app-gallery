@@ -525,3 +525,9 @@ html.paused *, html.paused *::before, html.paused *::after { animation-play-stat
 .emojis .pi { width: 28px; height: 28px; vertical-align: middle; }
 .ticket-emoji .pi { width: 42px; height: 42px; }
 .st-emoji .pi { display: block; width: 28px; height: 28px; }
+
+.shapes { max-width: 440px; }
+.shapes button { min-width: 0; font-size: clamp(11px, 2.7vw, 14px); padding: 6px 1px; word-break: keep-all; }
+.shapes canvas { width: min(100%, 64px); height: auto; }
+.shapes button[aria-pressed=true] { background: #ffea93; outline: 2px solid white; outline-offset: -5px; }
+@media (max-width: 440px) { .shapes { grid-template-columns: repeat(3,minmax(0,1fr)); } }

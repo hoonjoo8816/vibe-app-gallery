@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="park.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&amp;display=swap" media="print" onload="this.media='all'">
 <script src="config.js"></script>
 <script>
 // 가판대 목록은 다른 파일을 읽기 전에 가장 먼저 부탁해 둔다(park.js가 받아 쓴다).
@@ -66,13 +67,19 @@
 <p class="notice" id="notice" hidden></p>
 <p class="toast" id="toast" role="status" hidden></p>
 
-<div class="mini-box">
+<button id="skipFly" class="pbtn yellow small" type="button" hidden>바로 걷기</button>
+<p id="zoneName" class="plate" role="status" hidden></p>
+<div class="mini-box" id="miniBox">
+  <div class="mini-tools">
+    <button type="button" id="miniToggle" aria-controls="mini" aria-expanded="true">지도 접기</button>
+    <button type="button" id="miniZoom" aria-controls="mini" aria-pressed="false">확대</button>
+  </div>
   <canvas id="mini" width="132" height="100" aria-label="작은 지도. 누르면 그곳으로 걸어가요." role="img"></canvas>
 </div>
 
-<section class="chat" id="chat" aria-label="대화" hidden>
+<section class="chat folded" id="chat" aria-label="대화" hidden>
   <div class="chat-head">
-    <b><i class="pi pi-chat" aria-hidden="true"></i> 대화</b>
+    <button type="button" id="chatFold" aria-controls="log sayForm emotes" aria-expanded="false"><i class="pi pi-chat" aria-hidden="true"></i> <span>대화 펼치기</span></button>
     <button type="button" class="link" id="chatHide" aria-pressed="false">말풍선 숨기기</button>
   </div>
   <ul class="log" id="log" aria-live="polite"></ul>
@@ -124,7 +131,7 @@
   <button type="button" data-dir="down" tabindex="-1">▼</button>
 </div>
 <div class="touch-side">
-  <button type="button" class="pbtn round" id="chatToggle" aria-expanded="false" aria-controls="chat" aria-label="대화창 열기"><i class="pi pi-chat" aria-hidden="true"></i></button>
+  <button type="button" class="pbtn round" id="chatToggle" hidden aria-expanded="false" aria-controls="chat" aria-label="대화창 열기"><i class="pi pi-chat" aria-hidden="true"></i></button>
   <button type="button" class="act" id="act" aria-label="살펴보기">살펴<br>보기</button>
 </div>
 
@@ -143,8 +150,8 @@
       </div>
     </div>
     <p class="shout" id="sShout"></p>
-    <div class="thumb" id="sThumb" hidden></div>
     <p class="intro" id="sIntro"></p>
+    <div class="thumb" id="sThumb" hidden></div>
     <div class="counts" id="sCounts" aria-label="받은 응원 스티커"></div>
     <div class="dlg-actions">
       <button type="button" class="pbtn pink big" id="sRun">▶ 앱 써 보기</button>
@@ -235,7 +242,9 @@
     <ul>
       <li>방향키나 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>로 걸어요. <kbd>Shift</kbd>를 누르면 달려요.</li>
       <li>땅이나 작은 지도를 누르면 그곳까지 알아서 걸어가요.</li>
-      <li>휴대폰은 화면 아래 방향 단추를 써요.</li>
+      <li>휴대폰에서는 왼쪽 방향 단추로 움직이고 오른쪽에서 살펴봐요.</li>
+      <li>「지도 펼치기」를 누르면 작은 지도가 보여요. 「확대」로 키워서 목적지를 누르세요.</li>
+      <li>입구 전광판의 작품을 누르면 그 가판대로 바로 가요.</li>
     </ul>
     <h3><i class="pi pi-tent" aria-hidden="true"></i> 가판대 구경</h3>
     <ul>
