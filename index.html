@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="park.css">
 <script src="config.js"></script>
+<script src="icons.js"></script>
 <script src="checks.js"></script>
 <script src="world.js"></script>
 <script src="npc.js"></script>
@@ -20,14 +21,14 @@
 
 <header class="hud-top">
   <div class="brand">
-    <h1 class="plate" id="parkName">🎡 바이브코딩 놀이공원</h1>
-    <p class="who" id="who" data-kind="solo" role="status">🙂 혼자 둘러보는 중</p>
+    <h1 class="plate" id="parkName"><i class="pi pi-ferris" aria-hidden="true"></i> <span id="parkTitle">바이브코딩 놀이공원</span></h1>
+    <p class="who" id="who" data-kind="solo" role="status"><i class="pi pi-smile" aria-hidden="true"></i> 혼자 둘러보는 중</p>
     <button type="button" class="pbtn small" id="retry" hidden>다시 연결</button>
   </div>
   <nav class="tools" aria-label="놀이공원 도구">
-    <button type="button" class="pbtn sky" id="findBtn" aria-keyshortcuts="F"><span aria-hidden="true">🔍</span><span class="lbl">가판대 찾기</span></button>
-    <a class="pbtn yellow to-upload" href="upload.html"><span aria-hidden="true">🎪</span><span class="lbl">내 가판대 세우기</span></a>
-    <button type="button" class="pbtn" id="helpBtn"><span aria-hidden="true">❓</span><span class="lbl">도움말</span></button>
+    <button type="button" class="pbtn sky" id="findBtn" aria-keyshortcuts="F"><i class="pi pi-search" aria-hidden="true"></i><span class="lbl">가판대 찾기</span></button>
+    <a class="pbtn yellow to-upload" href="upload.html"><i class="pi pi-tent" aria-hidden="true"></i><span class="lbl">내 가판대 세우기</span></a>
+    <button type="button" class="pbtn" id="helpBtn"><i class="pi pi-question" aria-hidden="true"></i><span class="lbl">도움말</span></button>
     <button type="button" class="pbtn me" id="meBtn" aria-label="내 캐릭터 바꾸기"><span id="meIcon"></span></button>
   </nav>
 </header>
@@ -41,7 +42,7 @@
 
 <section class="chat" id="chat" aria-label="대화" hidden>
   <div class="chat-head">
-    <b>💬 대화</b>
+    <b><i class="pi pi-chat" aria-hidden="true"></i> 대화</b>
     <button type="button" class="link" id="chatHide" aria-pressed="false">말풍선 숨기기</button>
   </div>
   <ul class="log" id="log" aria-live="polite"></ul>
@@ -65,7 +66,7 @@
   <button type="button" data-dir="down" tabindex="-1">▼</button>
 </div>
 <div class="touch-side">
-  <button type="button" class="pbtn round" id="chatToggle" aria-expanded="false" aria-controls="chat" aria-label="대화창 열기">💬</button>
+  <button type="button" class="pbtn round" id="chatToggle" aria-expanded="false" aria-controls="chat" aria-label="대화창 열기"><i class="pi pi-chat" aria-hidden="true"></i></button>
   <button type="button" class="act" id="act" aria-label="살펴보기">살펴<br>보기</button>
 </div>
 
@@ -90,7 +91,7 @@
     <div class="dlg-actions">
       <button type="button" class="pbtn pink big" id="sRun">▶ 앱 써 보기</button>
       <a class="pbtn" id="sNew" target="_blank" rel="noopener">새 창으로 열기 ↗</a>
-      <a class="pbtn yellow big to-upload" id="sBuild" href="upload.html">🎪 이 자리에 가판대 세우기</a>
+      <a class="pbtn yellow big to-upload" id="sBuild" href="upload.html"><i class="pi pi-tent" aria-hidden="true"></i> 이 자리에 가판대 세우기</a>
     </div>
   </div>
 </dialog>
@@ -107,7 +108,7 @@
 <!-- 가판대 찾기 -->
 <dialog class="pix find" id="findDlg" aria-labelledby="findTitle">
   <div class="dlg-head">
-    <h2 id="findTitle">🔍 가판대 찾기</h2>
+    <h2 id="findTitle"><i class="pi pi-search" aria-hidden="true"></i> 가판대 찾기</h2>
     <button type="button" class="x" data-close aria-label="닫기">✕</button>
   </div>
   <div class="dlg-body">
@@ -122,7 +123,7 @@
 <dialog class="pix me" id="meDlg" aria-labelledby="meTitle">
   <form id="meForm" novalidate>
     <div class="dlg-head">
-      <h2 id="meTitle">🎟️ 놀이공원 입장</h2>
+      <h2 id="meTitle"><i class="pi pi-ticket" aria-hidden="true"></i> 놀이공원 입장</h2>
     </div>
     <div class="dlg-body">
       <div class="me-grid">
@@ -138,7 +139,7 @@
       <input id="meNick" maxlength="10" autocomplete="off" required>
       <p class="err" id="meErr" role="alert"></p>
       <p class="fine">별명과 캐릭터는 이 기기에만 기억돼요. 대화는 저장되지 않아요.</p>
-      <div class="dlg-actions"><button type="submit" class="pbtn pink big" id="meGo">입장하기 🎡</button></div>
+      <div class="dlg-actions"><button type="submit" class="pbtn pink big" id="meGo">입장하기 <i class="pi pi-ferris" aria-hidden="true"></i></button></div>
     </div>
   </form>
 </dialog>
@@ -146,7 +147,7 @@
 <!-- 접수처 -->
 <dialog class="pix booth" id="boothDlg" aria-labelledby="boothTitle">
   <div class="dlg-head">
-    <h2 id="boothTitle">🎪 가판대 접수처</h2>
+    <h2 id="boothTitle"><i class="pi pi-tent" aria-hidden="true"></i> 가판대 접수처</h2>
     <button type="button" class="x" data-close aria-label="닫기">✕</button>
   </div>
   <div class="dlg-body">
@@ -159,8 +160,8 @@
     </ol>
     <p class="fine">자동 점검을 통과하면 바로 가판대가 서요. 앱에 실명·연락처를 넣지 마세요.</p>
     <div class="dlg-actions">
-      <a class="pbtn yellow big to-upload" href="upload.html">🎪 가판대 세우러 가기</a>
-      <a class="pbtn" href="upload.html#edit">🛠️ 내 가판대 고치기</a>
+      <a class="pbtn yellow big to-upload" href="upload.html"><i class="pi pi-tent" aria-hidden="true"></i> 가판대 세우러 가기</a>
+      <a class="pbtn" href="upload.html#edit"><i class="pi pi-tools" aria-hidden="true"></i> 내 가판대 고치기</a>
     </div>
   </div>
 </dialog>
@@ -168,36 +169,36 @@
 <!-- 도움말 -->
 <dialog class="pix help" id="helpDlg" aria-labelledby="helpTitle">
   <div class="dlg-head">
-    <h2 id="helpTitle">📋 놀이공원 안내판</h2>
+    <h2 id="helpTitle"><i class="pi pi-board" aria-hidden="true"></i> 놀이공원 안내판</h2>
     <button type="button" class="x" data-close aria-label="닫기">✕</button>
   </div>
   <div class="dlg-body">
-    <h3>🕹️ 걸어 다니기</h3>
+    <h3><i class="pi pi-game" aria-hidden="true"></i> 걸어 다니기</h3>
     <ul>
       <li>방향키나 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>로 걸어요. <kbd>Shift</kbd>를 누르면 달려요.</li>
       <li>땅이나 작은 지도를 누르면 그곳까지 알아서 걸어가요.</li>
       <li>휴대폰은 화면 아래 방향 단추를 써요.</li>
     </ul>
-    <h3>🎪 가판대 구경</h3>
+    <h3><i class="pi pi-tent" aria-hidden="true"></i> 가판대 구경</h3>
     <ul>
       <li>가판대 앞에서 <kbd>E</kbd>나 <kbd>Space</kbd>를 누르거나 가판대를 눌러요.</li>
-      <li>「앱 써 보기」로 친구 앱을 써 보고, 좋았던 점에 응원 스티커 💡🛠️🎨를 붙여 주세요.</li>
+      <li>「앱 써 보기」로 친구 앱을 써 보고, 좋았던 점에 응원 스티커 <i class="pi pi-bulb" aria-hidden="true"></i><i class="pi pi-tools" aria-hidden="true"></i><i class="pi pi-palette" aria-hidden="true"></i>를 붙여 주세요.</li>
       <li>「가판대 찾기」(<kbd>F</kbd>)에서 이름으로 찾아 바로 갈 수 있어요.</li>
     </ul>
-    <h3>💬 함께 놀기</h3>
+    <h3><i class="pi pi-chat" aria-hidden="true"></i> 함께 놀기</h3>
     <ul>
       <li>친구들도 접속하면 캐릭터가 보이고, <kbd>Enter</kbd>로 말할 수 있어요(40자).</li>
       <li>거친 말은 가려지고, 전화번호·이메일·주소(링크)는 보낼 수 없어요. 너무 빨리 말하면 잠깐 쉬어요.</li>
       <li>숫자 <kbd>1</kbd>~<kbd>6</kbd>으로 표정을 보내요. 대화는 저장되지 않아요.</li>
     </ul>
-    <h3>🎡 놀이공원 친구들</h3>
+    <h3><i class="pi pi-ferris" aria-hidden="true"></i> 놀이공원 친구들</h3>
     <ul>
-      <li><b>🤖 띵봇</b>: 광장을 돌아다니는 안내 로봇이에요. 말을 걸면 가 볼 만한 가판대를 추천해 줘요.</li>
-      <li><b>🎤 솜사탕즈</b>: 광장 무대에서 공연하는 아이돌이에요. 무대 앞에서 응원해 보세요.</li>
-      <li><b>🎈 풍선 아저씨</b>: 풍선 수레 옆에 있어요. 말을 걸면 풍선을 줘요.</li>
-      <li><b>🚩 꼬마 탐험대</b>와 방문객들도 가판대와 놀이기구를 구경하고 있어요. 이 친구들은 내 화면에만 보이는 놀이공원 손님이에요.</li>
+      <li><b><i class="pi pi-robot" aria-hidden="true"></i> 띵봇</b>: 광장을 돌아다니는 안내 로봇이에요. 말을 걸면 가 볼 만한 가판대를 추천해 줘요.</li>
+      <li><b><i class="pi pi-mic" aria-hidden="true"></i> 솜사탕즈</b>: 광장 무대에서 공연하는 아이돌이에요. 무대 앞에서 응원해 보세요.</li>
+      <li><b><i class="pi pi-balloon" aria-hidden="true"></i> 풍선 아저씨</b>: 풍선 수레 옆에 있어요. 말을 걸면 풍선을 줘요.</li>
+      <li><b><i class="pi pi-flag" aria-hidden="true"></i> 꼬마 탐험대</b>와 방문객들도 가판대와 놀이기구를 구경하고 있어요. 이 친구들은 내 화면에만 보이는 놀이공원 손님이에요.</li>
     </ul>
-    <h3>🛟 걱정되는 앱</h3>
+    <h3><i class="pi pi-buoy" aria-hidden="true"></i> 걱정되는 앱</h3>
     <p>앱 화면의 「알리기」로 선생님께 알려 주세요. 알림이 모이면 확인할 때까지 가판대가 잠시 닫혀요.</p>
   </div>
 </dialog>
@@ -205,7 +206,7 @@
 <!-- 띵봇의 추천 가판대 -->
 <dialog class="pix bot" id="botDlg" aria-labelledby="botTitle">
   <div class="dlg-head">
-    <h2 id="botTitle">🤖 띵봇의 추천 가판대</h2>
+    <h2 id="botTitle"><i class="pi pi-robot" aria-hidden="true"></i> 띵봇의 추천 가판대</h2>
     <button type="button" class="x" data-close aria-label="닫기">✕</button>
   </div>
   <div class="dlg-body">
@@ -216,9 +217,9 @@
     </div>
     <p class="bot-intro" id="botIntro"></p>
     <div class="dlg-actions">
-      <button type="button" class="pbtn yellow big" id="botGo">🚶 데려다 줘</button>
-      <button type="button" class="pbtn" id="botNext">🔄 다른 곳 추천</button>
-      <a class="pbtn yellow big to-upload" id="botBuild" href="upload.html" hidden>🎪 첫 가판대 세우기</a>
+      <button type="button" class="pbtn yellow big" id="botGo"><i class="pi pi-go" aria-hidden="true"></i> 데려다 줘</button>
+      <button type="button" class="pbtn" id="botNext"><i class="pi pi-refresh" aria-hidden="true"></i> 다른 곳 추천</button>
+      <a class="pbtn yellow big to-upload" id="botBuild" href="upload.html" hidden><i class="pi pi-tent" aria-hidden="true"></i> 첫 가판대 세우기</a>
     </div>
   </div>
 </dialog>

@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="gallery.css">
 <script src="config.js"></script>
+<script src="icons.js"></script>
 <script src="checks.js"></script>
 <script src="world.js"></script>
 <script src="gallery.js"></script>
@@ -57,7 +58,7 @@
     <h2><span class="step-n" style="--c:var(--yellow)">2</span> <span id="fileStep">앱 파일</span></h2>
     <p class="hint" id="fileHint"></p>
     <div class="drop" id="drop">
-      <span class="drop-ico" aria-hidden="true">🎈</span>
+      <span class="drop-ico" aria-hidden="true"><i class="pi pi-balloon" aria-hidden="true"></i></span>
       <p>HTML 파일을 여기에 끌어다 놓거나</p>
       <button type="button" class="btn" id="pick">파일 고르기</button>
       <input type="file" id="file" accept=".html,.htm,text/html" hidden>
@@ -106,7 +107,7 @@
     </div>
 
     <h2><span class="step-n" style="--c:var(--blue)">4</span> 앱 설명</h2>
-    <p class="hint">놀이공원에서 앱을 열면 「🎟️ 탑승 안내」에 보여요. 제작 계획서의 ‘해결하고 싶은 불편’을 옮겨 써도 좋아요.</p>
+    <p class="hint">놀이공원에서 앱을 열면 「<i class="pi pi-ticket" aria-hidden="true"></i> 탑승 안내」에 보여요. 제작 계획서의 ‘해결하고 싶은 불편’을 옮겨 써도 좋아요.</p>
     <div class="text-field">
       <div class="text-top"><label for="intent">만든 이유</label><span class="counter" id="intentCount">0 / 300</span></div>
       <p class="hint small" id="intentHelp">누가, 언제, 어떤 불편을 겪나요? 이 앱이 어떻게 도와주나요?</p>
@@ -149,10 +150,10 @@
   <section id="done" class="done" hidden aria-live="polite">
     <div class="ticket" id="ticket">
       <div class="ticket-main">
-        <p class="ticket-kick"><span aria-hidden="true">🎡</span> 바이브코딩 놀이공원 · 가판대 허가증</p>
+        <p class="ticket-kick"><i class="pi pi-ferris" aria-hidden="true"></i> 바이브코딩 놀이공원 · 가판대 허가증</p>
         <div class="ticket-head">
-          <span class="ticket-emoji" id="doneEmoji" aria-hidden="true">🎉</span>
-          <h2 id="doneTitle">올렸어요! 🎉</h2>
+          <span class="ticket-emoji" id="doneEmoji" aria-hidden="true"><i class="pi pi-party" aria-hidden="true"></i></span>
+          <h2 id="doneTitle">올렸어요! <i class="pi pi-party" aria-hidden="true"></i></h2>
         </div>
         <p id="doneStatus"></p>
         <p class="ticket-id">앱 번호 <b id="doneId" class="mono"></b></p>

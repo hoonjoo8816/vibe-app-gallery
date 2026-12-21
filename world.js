@@ -127,11 +127,11 @@ var ParkWorld = (function () {
     right: { stalls: [36, 40, 44, 48], path: [35, 52], link: 51, ride: [53, 63], sign: 35 }
   };
   var ZONES = [
-    { id: 'A', name: '관람차 언덕', emoji: '🎡', side: 'left', row: 0, ride: 'ferris', col: '#ff6f9c' },
-    { id: 'B', name: '롤러코스터 레일', emoji: '🎢', side: 'right', row: 0, ride: 'coaster', col: '#4d8bff' },
-    { id: 'C', name: '회전목마 정원', emoji: '🎠', side: 'left', row: 1, ride: 'carousel', col: '#ffcf33' },
-    { id: 'D', name: '찻잔 놀이터', emoji: '☕', side: 'right', row: 1, ride: 'teacups', col: '#9a6bff' },
-    { id: 'E', name: '꿈의 성', emoji: '🏰', side: 'left', row: 2, ride: 'castle', col: '#2fd6a6' }
+    { id: 'A', name: '관람차 언덕', icon: 'ferris', side: 'left', row: 0, ride: 'ferris', col: '#ff6f9c' },
+    { id: 'B', name: '롤러코스터 레일', icon: 'coaster', side: 'right', row: 0, ride: 'coaster', col: '#4d8bff' },
+    { id: 'C', name: '회전목마 정원', icon: 'carousel', side: 'left', row: 1, ride: 'carousel', col: '#ffcf33' },
+    { id: 'D', name: '찻잔 놀이터', icon: 'teacup', side: 'right', row: 1, ride: 'teacups', col: '#9a6bff' },
+    { id: 'E', name: '꿈의 성', icon: 'castle', side: 'left', row: 2, ride: 'castle', col: '#2fd6a6' }
   ];
   var PLAZA = { x0: 35, x1: 64, y0: 35, y1: 47 };
   var SPAWN = { x: 33 * T, y: 43 * T };
@@ -840,13 +840,65 @@ var ParkWorld = (function () {
       ellipse(g, x + 8, yb - 74, 7, 7, INK); ellipse(g, x + 8, yb - 74, 6, 6, '#ffcf33');
     });
   }
-  function gateDraw(g, ox, oy, t) {
-    var x0 = GATE.x0 * T - ox, x1 = (GATE.x1 + 1) * T - ox, yb = 49 * T - oy;
-    var w = x1 - x0;
-    rect(g, x0 - 4, yb - 92, w + 8, 24, INK);
-    rect(g, x0 - 3, yb - 91, w + 6, 22, '#9a6bff');
-    rect(g, x0 + 2, yb - 87, w - 4, 14, '#fff6e4');
-    for (var i = 0; i < 9; i++) dot(g, x0 + 2 + i * (w - 4) / 8, yb - 91, (i + Math.floor(t * 2)) % 2 ? '#fff36b' : '#ffffff');
+  // 정문 간판 글자: 5×7 픽셀 글꼴, 글자마다 사탕 색을 칠하고 진한 테두리를 두른다
+  var GATE_TEXT = 'VIBE CODING PARK', GATE_PAD = 12;
+  var GATE_FONT = {
+    V: ['#...#', '#...#', '#...#', '#...#', '.#.#.', '.#.#.', '..#..'],
+    I: ['###', '.#.', '.#.', '.#.', '.#.', '.#.', '###'],
+    B: ['####.', '#...#', '#...#', '####.', '#...#', '#...#', '####.'],
+    E: ['#####', '#....', '#....', '####.', '#....', '#....', '#####'],
+    C: ['.###.', '#...#', '#....', '#....', '#....', '#...#', '.###.'],
+    O: ['.###.', '#...#', '#...#', '#...#', '#...#', '#...#', '.###.'],
+    D: ['####.', '#...#', '#...#', '#...#', '#...#', '#...#', '####.'],
+    N: ['#...#', '##..#', '#.#.#', '#.#.#', '#..##', '#...#', '#...#'],
+    G: ['.###.', '#...#', '#....', '#.###', '#...#', '#...#', '.###.'],
+    P: ['####.', '#...#', '#...#', '####.', '#....', '#....', '#....'],
+    A: ['.###.', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
+    R: ['####.', '#...#', '#...#', '####.', '#.#..', '#..#.', '#...#'],
+    K: ['#...#', '#..#.', '#.#..', '##...', '#.#..', '#..#.', '#...#']
+  };
+  var GATE_COLS = [['#ff6f9c', '#ffb3cb'], ['#ffcf33', '#fff3a0'], ['#2fd6a6', '#9ff3d6'], ['#4d8bff', '#a9c6ff'], ['#9a6bff', '#cdb5ff'], ['#ff9a3c', '#ffc999']];
+  var gateText = null;
+  function gateLetters() {
+    if (gateText) return gateText;
+    var list = [], x = 0, n = 0;
+    GATE_TEXT.split('').forEach(function (ch) {
+      if (ch === ' ') { x += 4; return; }
+      var rows = GATE_FONT[ch], w = rows[0].length, c = canvas(w, 7), g = c.getContext('2d'), col = GATE_COLS[n % GATE_COLS.length];
+      rows.forEach(function (r, y) { for (var i = 0; i < w; i++) if (r.charAt(i) === '#') rect(g, i, y, 1, 1, y === 0 ? col[1] : col[0]); });
+      list.push({ x: x, n: n, img: outline(c) });
+      x += w + 1; n++;
+    });
+    gateText = { list: list, w: x + 1 };
+    return gateText;
+  }
+  function star(g, x, y, col) { rect(g, x, y - 1, 1, 3, col); rect(g, x - 1, y, 3, 1, col); }
+  function gateDraw(g, ox, oy, t, calm) {
+    var x0 = GATE.x0 * T - ox - GATE_PAD, x1 = (GATE.x1 + 1) * T - ox + GATE_PAD, yb = 49 * T - oy;
+    var w = x1 - x0, top = yb - 95, blink = Math.floor(t * 2);
+    // 보라 틀과 크림색 판
+    rect(g, x0, top, w, 29, INK);
+    rect(g, x0 + 1, top + 1, w - 2, 27, '#9a6bff');
+    rect(g, x0 + 1, top + 1, w - 2, 1, '#c7aaff');
+    rect(g, x0 + 1, top + 27, w - 2, 1, '#6c42d4');
+    rect(g, x0 + 4, top + 5, w - 8, 19, INK);
+    rect(g, x0 + 5, top + 6, w - 10, 17, '#fff6e4');
+    rect(g, x0 + 5, top + 22, w - 10, 1, '#f3e3c4');
+    // 위아래 전구(번갈아 깜빡)
+    var bulbs = 14;
+    for (var i = 0; i < bulbs; i++) {
+      var bx = x0 + 4 + i * (w - 9) / (bulbs - 1), lit = (i + blink) % 2 === 0;
+      dot(g, bx, top + 2, lit ? '#fff36b' : '#ffffff');
+      dot(g, bx, top + 25, lit ? '#ffffff' : '#fff36b');
+    }
+    // 글자: 하나씩 살짝 튀어 오르는 물결(동작 줄이기면 멈춤)
+    var tx = gateLetters(), sx = Math.round(x0 + (w - tx.w) / 2), sy = top + 10;
+    tx.list.forEach(function (l) {
+      var bob = calm ? 0 : (Math.sin(t * 3 - l.n * 0.55) > 0.75 ? -1 : 0);
+      g.drawImage(l.img, sx + l.x, sy + bob);
+    });
+    star(g, x0 + 9, top + 14, '#ff6f9c');
+    star(g, x1 - 10, top + 14, '#ff6f9c');
   }
 
   /* ───────── 장면: 그릴 것 목록(아래쪽일수록 나중에) ───────── */
@@ -886,7 +938,7 @@ var ParkWorld = (function () {
     items.push({ kind: 'prop', y: STAGE.y, box: [STAGE.x - 2, STAGE.y - 32, STAGE.x + STAGE.w + 2, STAGE.front + 2], draw: function (g, ox, oy, t, calm) { stageDraw(g, ox, oy, t, calm); } });
     items.push({ kind: 'ride', y: (FOUNTAIN.ty1 + 1) * T, box: [FOUNTAIN.cx - 62, FOUNTAIN.cy - 52, FOUNTAIN.cx + 62, FOUNTAIN.cy + 40], draw: function (g, ox, oy, t, calm) { fountainDraw(g, ox, oy, t, calm); } });
     items.push({ kind: 'prop', y: 49 * T, box: [GATE.x0 * T - 8, 49 * T - 96, (GATE.x1 + 1) * T + 8, 49 * T], draw: function (g, ox, oy) { gatePillars(g, ox, oy); } });
-    items.push({ kind: 'over', y: 1e9, box: [GATE.x0 * T - 8, 49 * T - 96, (GATE.x1 + 1) * T + 8, 49 * T - 66], draw: function (g, ox, oy, t) { gateDraw(g, ox, oy, t); } });
+    items.push({ kind: 'over', y: 1e9, box: [GATE.x0 * T - GATE_PAD - 2, 49 * T - 97, (GATE.x1 + 1) * T + GATE_PAD + 2, 49 * T - 64], draw: function (g, ox, oy, t, calm) { gateDraw(g, ox, oy, t, calm); } });
     var drawers = { ferris: ferrisDraw, coaster: coasterDraw, carousel: carouselDraw, teacups: teacupsDraw, castle: castleDraw };
     RIDES.forEach(function (z) {
       var b = areaBox(z);

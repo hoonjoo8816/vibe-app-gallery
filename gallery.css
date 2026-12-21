@@ -208,9 +208,11 @@ main.wrap { position: relative; z-index: 2; }
 .step.plain::before { content: ""; flex: none; width: 8px; height: 8px; margin: 9px 10px 0 10px; border-radius: 50%; background: var(--pink); }
 .step > span:last-child { padding-top: 1px; }
 @media (min-width: 861px) {
+  /* 접힌 막대: 위에서부터 펼치기 화살표 → 아이콘 → 세로 글자 */
   .guide.closed { width: 60px; }
-  .guide.closed .guide-head { flex: 1; flex-direction: column; justify-content: flex-start; padding: 16px 0; writing-mode: vertical-rl; }
-  .guide.closed .guide-head .chev { margin: 8px 0 0; rotate: 0deg; writing-mode: horizontal-tb; }
+  .guide.closed .guide-head { flex: 1; flex-direction: column; justify-content: flex-start; align-items: center; gap: 12px; padding: 16px 0; }
+  .guide.closed .guide-head .chev { order: -1; margin: 0; rotate: 180deg; }
+  .guide.closed .guide-name { writing-mode: vertical-rl; letter-spacing: 3px; }
 }
 
 .cheer {
@@ -511,3 +513,15 @@ html.paused *, html.paused *::before, html.paused *::after { animation-play-stat
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* ───────── 픽셀 아이콘(icons.js): 14px 그림을 정수 배로 ───────── */
+.soon-emoji .pi { width: 70px; height: 70px; }
+.app-badge .pi { width: 28px; height: 28px; }
+.spinner { display: inline-block; }
+.spinner .pi { width: 56px; height: 56px; }
+.sticker .emoji .pi { width: 21px; height: 21px; }
+.spark .pi { display: block; width: 28px; height: 28px; }
+.drop-ico .pi { width: 42px; height: 42px; }
+.emojis .pi { width: 28px; height: 28px; vertical-align: middle; }
+.ticket-emoji .pi { width: 42px; height: 42px; }
+.st-emoji .pi { display: block; width: 28px; height: 28px; }

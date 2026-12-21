@@ -294,23 +294,24 @@ window.ParkNPC = (function () {
   const SAY = {
     stallApp: ['「{t}」 써 봐야지!', '{n} 님 가판대다!', '「{t}」 재밌어 보인다', '이 앱 쓸모 있겠다!', '말풍선 귀엽다 ㅎㅎ', '나도 이런 앱 만들고 싶다'],
     stallEmpty: ['여기도 곧 가판대가 생기겠지?', '빈 자리다! 누가 올까?', '여기 가판대 생기면 또 와야지'],
-    ride: ['{r} 멋지다!', '{r} 타고 싶다~', '와, 엄청 크다!', '사진 찍어야지 📸'],
+    ride: ['{r} 멋지다!', '{r} 타고 싶다~', '와, 엄청 크다!', '사진 찍어야지!|camera'],
     fountain: ['분수 시원하다~', '동전 던지면 소원 이뤄질까?', '물소리 좋다'],
     stage: ['솜사탕즈 최고!', '노래 좋다~ ♪', '앙코르! 앙코르!'],
     cart: ['풍선 하나 받을까?', '솜사탕 먹고 싶다~'],
-    walk: ['다음엔 어디 가지?', '오늘 날씨 좋다 ☀️', '가판대 구경 재밌다!'],
-    talkVisitor: ['안녕! 같이 구경해요 😊', '띵봇한테 가판대 추천 받아 봐요!', '무대 공연 봤어요? 진짜 신나요!', '마음에 드는 앱에 스티커 붙여 줘요!'],
+    walk: ['다음엔 어디 가지?', '오늘 날씨 좋다|sun', '가판대 구경 재밌다!'],
+    talkVisitor: ['안녕! 같이 구경해요|smile', '띵봇한테 가판대 추천 받아 봐요!', '무대 공연 봤어요? 진짜 신나요!', '마음에 드는 앱에 스티커 붙여 줘요!'],
     kid: ['우와!', '선생님 기다려요~', '나도 앱 만들래!', '관람차 타고 싶어요!', '저기 봐!', '헤헤 재밌다'],
     talkKid: ['안녕하세요! 꼬마 탐험대예요!', '우리 견학 왔어요!', '형, 누나 앱 멋져요!'],
     guide: ['꼬마 탐험대, 줄 맞춰 가요~', '다음은 {r} 구경 가요!', '천천히, 천천히~', '가판대 앱 구경 재밌죠?'],
-    talkGuide: ['꼬마 탐험대를 데리고 견학 왔어요. 학생들 앱이 정말 멋지네요!', '아이들이 가판대 구경을 제일 좋아해요 😊'],
+    talkGuide: ['꼬마 탐험대를 데리고 견학 왔어요. 학생들 앱이 정말 멋지네요!', '아이들이 가판대 구경을 제일 좋아해요|smile'],
     robot: ['삐빅! 추천 가판대가 궁금하면 말 걸어 주세요', '오늘도 즐거운 놀이공원!', '길을 잃으면 작은 지도를 눌러요', '가판대 찾기는 F 키예요'],
-    idol: ['솜사탕즈 미니 공연 중이에요 ♪', '다 함께 박수~ 👏', '오늘도 와 줘서 고마워요!', '다음 곡 갑니다~ ♪'],
-    cheer: ['응원 고마워요! 💖', '사랑해요~ 💕', '최고의 관객이에요!'],
+    idol: ['솜사탕즈 미니 공연 중이에요 ♪', '다 함께 박수~ 짝짝!', '오늘도 와 줘서 고마워요!', '다음 곡 갑니다~ ♪'],
+    cheer: ['응원 고마워요!|heart', '사랑해요~|heart', '최고의 관객이에요!|sparkle'],
     fan: ['루미 최고!', '꺄~ 소다!', '하나야 사랑해!', '응원봉 흔들어요!'],
-    vendor: ['풍선 받아 가요~ 🎈', '말 걸면 풍선 하나 줄게요!'],
-    talkVendor: ['자, 풍선 받아요! 🎈', '이 색도 잘 어울려요! 🎈', '풍선 들고 구경하면 더 신나요 🎈']
+    vendor: ['풍선 받아 가요~|balloon', '말 걸면 풍선 하나 줄게요!'],
+    talkVendor: ['자, 풍선 받아요!|balloon', '이 색도 잘 어울려요!|balloon', '풍선 들고 구경하면 더 신나요|balloon']
   };
+  // 대사 끝의 「|이름」은 말풍선 끝에 붙는 픽셀 아이콘(icons.js)
   const fill = (s, v) => s.replace('{t}', v.t || '').replace('{n}', v.n || '').replace('{r}', v.r || '');
 
   /* ───────── 길 찾기 ───────── */
@@ -395,7 +396,7 @@ window.ParkNPC = (function () {
     const starts = SPOTS.concat(RIDES).sort(() => Math.random() - 0.5);
     LOOKS.visitors.forEach((look, i) => { const n = mk('visitor', look, { speed: rand(30, 42), wait: rand(0, 6) }); place(n, starts[i]); });
     // 꼬마 탐험대: 인솔 선생님이 앞장서고, 아이들은 선생님이 지나간 길을 줄지어 따라간다
-    const guide = mk('guide', LOOKS.guide, { speed: 30, trail: [], plate: '🚩 꼬마 탐험대' });
+    const guide = mk('guide', LOOKS.guide, { speed: 30, trail: [], plate: '꼬마 탐험대', icon: 'flag' });
     (function () {
       for (let k = 0; k < 20; k++) {
         const a = pick(RIDES), b = pick(RIDES.concat(SPOTS));
@@ -413,13 +414,13 @@ window.ParkNPC = (function () {
     })();
     const kids = LOOKS.kids.map((look, i) => mk('kid', look, { gap: (i + 1) * 13, x: guide.x, y: guide.y, nextSay: rand(4, 20) }));
     // 띵봇: 광장을 천천히 돌아다닌다
-    mk('robot', null, { speed: 26, plate: '🤖 띵봇', nextSay: rand(1, 6) });
+    mk('robot', null, { speed: 26, plate: '띵봇', icon: 'robot', nextSay: rand(1, 6) });
     place(list[list.length - 1], pick(PLAZA));
     // 무대: 아이돌 셋, 팬 넷(움직이지 않는다)
     const idols = LOOKS.idols.map((look, i) => mk('idol', look, { x: S.cx + (i - 1) * 30, y: S.y + 31, dir: 0, name: ['루미', '소다', '하나'][i], fixed: true, nextSay: rand(3, 15) }));
     LOOKS.fans.forEach((look, i) => mk('fan', look, { x: S.cx - 42 + i * 28, y: S.front + 1.4 * T, dir: 3, fixed: true, nextSay: rand(6, 30) }));
     // 풍선 아저씨: 수레 옆
-    const vendor = mk('vendor', LOOKS.vendor, { x: (CART.tx + 2.5) * T, y: (CART.ty + 1) * T + 14, dir: 0, fixed: true, plate: '🎈 풍선 아저씨', nextSay: rand(2, 10) });
+    const vendor = mk('vendor', LOOKS.vendor, { x: (CART.tx + 2.5) * T, y: (CART.ty + 1) * T + 14, dir: 0, fixed: true, plate: '풍선 아저씨', icon: 'balloon', nextSay: rand(2, 10) });
     // 처음부터 아이들이 선생님 뒤에 줄 서 있게(「동작 줄이기」에서도 겹치지 않게)
     kids.forEach((k) => follow(k, 0));
 
@@ -478,7 +479,11 @@ window.ParkNPC = (function () {
       if (tg.kind === 'ride') return fill(pick(SAY.ride), { r: tg.zone.name });
       return pick(SAY[tg.kind] || SAY.walk);
     }
-    function speak(n, t, text, long) { n.say = { text, until: t + (long ? 6 : 4.2) }; n.nextSay = t + rand(10, 24); }
+    function speak(n, t, text, long) {
+      const m = /\|([a-zA-Z]+)$/.exec(text);   // 앱 이름에 「|」가 있어도 끝의 아이콘 이름만 뗀다
+      n.say = { text: m ? text.slice(0, m.index) : text, icon: m ? m[1] : '', until: t + (long ? 6 : 4.2) };
+      n.nextSay = t + rand(10, 24);
+    }
 
     // 아이들: 선생님 발자국(trail)을 거리만큼 거슬러 올라간 곳에 선다
     function follow(kid, t) {
@@ -575,9 +580,9 @@ window.ParkNPC = (function () {
     function labels(t) {
       const out = list.map((n) => ({
         x: n.x, y: n.y + (n.bounce || 0), top: n.type === 'robot' ? 24 : n.look && n.look.kid ? 20 : 24,
-        plate: n.plate || '', bubble: n.say && n.say.until > t ? n.say.text : ''
+        plate: n.plate || '', icon: n.icon || '', bubble: n.say && n.say.until > t ? n.say.text : '', sayIcon: n.say && n.say.until > t ? n.say.icon : ''
       }));
-      out.push({ x: S.cx, y: S.y - 30, top: 0, title: '🎤 솜사탕즈 미니 무대' });
+      out.push({ x: S.cx, y: S.y - 30, top: 0, title: '솜사탕즈 미니 무대', icon: 'mic' });
       return out;
     }
 
@@ -593,10 +598,10 @@ window.ParkNPC = (function () {
       return thingList;
     }
     function prompt(th) {
-      if (th.kind === 'stage') return '🎤 솜사탕즈 공연 응원하기';
+      if (th.kind === 'stage') return { icon: 'mic', text: '솜사탕즈 공연 응원하기' };
       const n = th.npc;
-      return n.type === 'robot' ? '🤖 띵봇에게 가판대 추천 받기' : n.type === 'vendor' ? '🎈 풍선 받기'
-        : n.type === 'guide' ? '🚩 인솔 선생님께 말 걸기' : n.type === 'kid' ? '🧒 꼬마 탐험대에게 말 걸기' : '👋 방문객에게 말 걸기';
+      return n.type === 'robot' ? { icon: 'robot', text: '띵봇에게 가판대 추천 받기' } : n.type === 'vendor' ? { icon: 'balloon', text: '풍선 받기' }
+        : n.type === 'guide' ? { icon: 'flag', text: '인솔 선생님께 말 걸기' } : n.type === 'kid' ? { icon: 'flag', text: '꼬마 탐험대에게 말 걸기' } : { icon: 'wave', text: '방문객에게 말 걸기' };
     }
     let balloonNext = Math.floor(Math.random() * BALLOONS.length);
     // 말 걸기. 반환: { bot: true } | { balloon: 색 } | {}

@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="gallery.css">
 <script src="config.js"></script>
+<script src="icons.js"></script>
 <script src="checks.js"></script>
 <script src="gallery.js"></script>
 </head>
@@ -20,7 +21,7 @@
 <div class="sky calm" aria-hidden="true"></div>
 <header class="bar">
   <a class="back" id="back" href="./">← 놀이공원</a>
-  <span class="app-badge" id="badge" aria-hidden="true">🎡</span>
+  <span class="app-badge" id="badge" aria-hidden="true"><i class="pi pi-ferris" aria-hidden="true"></i></span>
   <div class="meta">
     <h1 id="title">앱을 불러오고 있어요…</h1>
     <p id="by"></p>
@@ -37,18 +38,18 @@
 </header>
 <p class="intro-line" id="intro"></p>
 <main class="stage">
-  <div class="frame" id="frame"><p class="loading"><span class="spinner" aria-hidden="true">🎡</span>앱을 불러오고 있어요…</p></div>
+  <div class="frame" id="frame"><p class="loading"><span class="spinner" aria-hidden="true"><i class="pi pi-ferris" aria-hidden="true"></i></span>앱을 불러오고 있어요…</p></div>
   <aside class="guide" id="guide" aria-label="탑승 안내" hidden>
     <button type="button" class="guide-head" id="guideBtn" aria-expanded="true" aria-controls="guideBody">
-      <span aria-hidden="true">🎟️</span><span class="guide-name">탑승 안내</span><span class="chev" aria-hidden="true">›</span>
+      <i class="pi pi-ticket" aria-hidden="true"></i><span class="guide-name">탑승 안내</span><span class="chev" aria-hidden="true">›</span>
     </button>
     <div class="guide-body" id="guideBody">
       <section class="guide-part" id="intentPart">
-        <h2><span aria-hidden="true">💭</span> 만든 이유</h2>
+        <h2><i class="pi pi-thought" aria-hidden="true"></i> 만든 이유</h2>
         <p class="guide-text" id="intent"></p>
       </section>
       <section class="guide-part" id="howtoPart">
-        <h2><span aria-hidden="true">🕹️</span> 이렇게 써요</h2>
+        <h2><i class="pi pi-game" aria-hidden="true"></i> 이렇게 써요</h2>
         <ul class="steps" id="howto"></ul>
       </section>
     </div>

@@ -360,3 +360,9 @@ dialog.appdlg[open] { display: flex; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ───────── 픽셀 아이콘(icons.js): 14px 그림을 정수 배로 ───────── */
+.s-emoji .pi { width: 42px; height: 42px; }
+.find-emoji .pi { width: 28px; height: 28px; }
+.pbtn.round .pi { width: 28px; height: 28px; }
+.emotes .pi { width: 21px; height: 21px; vertical-align: middle; }

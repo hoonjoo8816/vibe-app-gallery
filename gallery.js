@@ -3,11 +3,11 @@
   'use strict';
 
   const API = String(window.GALLERY_API || '').trim();
-  const C = window.GalleryChecks;
+  const C = window.GalleryChecks, PI = window.PixelIcons;
   const STICKERS = [
-    { kind: 'idea', emoji: '💡', label: '아이디어가 좋아요' },
-    { kind: 'useful', emoji: '🛠️', label: '진짜 쓸모 있어요' },
-    { kind: 'design', emoji: '🎨', label: '디자인이 멋져요' }
+    { kind: 'idea', icon: 'bulb', label: '아이디어가 좋아요' },
+    { kind: 'useful', icon: 'tools', label: '진짜 쓸모 있어요' },
+    { kind: 'design', icon: 'palette', label: '디자인이 멋져요' }
   ];
   const REASONS = [
     { reason: 'privacy', label: '개인정보가 보여요' },
@@ -47,6 +47,11 @@
     get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
   };
+  // 픽셀 아이콘(icons.js). 학생 앱 간판 이모지는 데이터로 두고 보여 줄 때만 아이콘으로 바꾼다.
+  const appIcon = (emoji) => PI.el(PI.ofEmoji(emoji, 'bulb'));
+  function rich(node, icon, text, after) {
+    node.replaceChildren(...(icon && !after ? [PI.el(icon), ' '] : []), text, ...(icon && after ? [' ', PI.el(icon)] : []));
+  }
 
   function device() {
     let d = store.get('vg:device', '');
@@ -73,16 +78,16 @@
       n.classList.remove('roll'); void n.offsetWidth; n.classList.add('roll');
     }
 
-    // 스티커를 붙이면 이모지 조각이 터진다
-    function burst(b, emoji) {
+    // 스티커를 붙이면 아이콘 조각이 터진다
+    function burst(b, icon) {
       if (calm()) return;
       b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump');
       const r = b.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
       for (let i = 0; i < 14; i++) {
         const ang = (i / 14) * Math.PI * 2 + Math.random() * 0.4, dist = 46 + Math.random() * 54, face = i % 3 === 0;
-        const s = el('span', { class: 'spark' + (face ? '' : ' dot'), 'aria-hidden': 'true', text: face ? emoji : null,
+        const s = el('span', { class: 'spark' + (face ? '' : ' dot'), 'aria-hidden': 'true',
           style: '--x:' + cx + 'px;--y:' + cy + 'px;--dx:' + (Math.cos(ang) * dist).toFixed(1) + 'px;--dy:' + (Math.sin(ang) * dist - 24).toFixed(1) +
-            'px;--rot:' + Math.round(Math.random() * 360 - 180) + 'deg;--c:' + CANDY[i % CANDY.length] });
+            'px;--rot:' + Math.round(Math.random() * 360 - 180) + 'deg;--c:' + CANDY[i % CANDY.length] }, face ? PI.el(icon) : null);
         document.body.append(s);
         setTimeout(() => s.remove(), 950);
       }
@@ -125,7 +130,7 @@
   function closedSign(extra) {
     return el('div', { class: 'soon', role: 'status' },
       el('div', { class: 'soon-sign' },
-        el('div', { class: 'soon-emoji', 'aria-hidden': 'true', text: '🎪' }),
+        el('div', { class: 'soon-emoji', 'aria-hidden': 'true' }, PI.el('tent')),
         el('h2', { text: '곧 개장해요!' }),
         el('p', { text: '놀이공원 문을 열 준비를 하고 있어요. 선생님이 연결을 마치면 여기에서 친구들의 앱을 만날 수 있어요.' }),
         extra || null));
@@ -266,7 +271,7 @@
     $('#by').textContent = a.nick + ' · ' + a.cls;
     $('#intro').textContent = a.intro;
     const badge = $('#badge');
-    badge.textContent = a.emoji || '💡';
+    badge.replaceChildren(appIcon(a.emoji));
     badge.style.setProperty('--bg', C.COLORS[a.color] || C.COLORS.blue);
 
     // 탑승 안내(만든 이유·사용법): 넓은 화면은 처음에 펼치고, 좁은 화면은 접어 둔다
@@ -307,7 +312,7 @@
     const buttons = {};
     STICKERS.forEach((s) => {
       const b = el('button', { type: 'button', class: 'sticker', 'data-kind': s.kind, onclick: () => toggle(s.kind) },
-        el('span', { class: 'emoji', 'aria-hidden': 'true', text: s.emoji }), el('span', { class: 'label', text: s.label }), el('span', { class: 'n' }));
+        el('span', { class: 'emoji', 'aria-hidden': 'true' }, PI.el(s.icon)), el('span', { class: 'label', text: s.label }), el('span', { class: 'n' }));
       buttons[s.kind] = b;
       wrap.append(b);
     });
@@ -334,7 +339,7 @@
       counts[kind] = Math.max(0, counts[kind] + (on ? 1 : -1));
       saveMine();
       paint();
-      if (on) FX.burst(buttons[kind], STICKERS.find((s) => s.kind === kind).emoji);
+      if (on) FX.burst(buttons[kind], STICKERS.find((s) => s.kind === kind).icon);
       busy[kind] = true;
       const r = await post({ action: 'sticker', id: a.id, kind: kind, on: on, device: device(), code: store.get('vg:cheer-code', '') });
       busy[kind] = false;
@@ -540,10 +545,10 @@
       }
     }
 
-    // 3. 가판대 꾸미기: 지킴이 동물, 가판대 색, 이모지 간판, 말풍선
+    // 3. 가판대 꾸미기: 지킴이 동물, 가판대 색, 간판 그림(픽셀 아이콘), 말풍선
     const emojis = $('#emojis'), colors = $('#colors'), animals = $('#animals');
     const COLOR_NAMES = { blue: '파랑', mint: '민트', orange: '주황', pink: '분홍', yellow: '노랑', purple: '보라' };
-    C.EMOJIS.forEach((em) => emojis.append(el('button', { type: 'button', 'data-v': em, 'aria-label': '이모지 ' + em, text: em, onclick: () => { S.emoji = em; pickers(); drawCard(); validate(); } })));
+    C.EMOJIS.forEach((em) => { const n = PI.ofEmoji(em, 'bulb'); emojis.append(el('button', { type: 'button', 'data-v': em, 'aria-label': '간판 그림 ' + PI.label(n), title: PI.label(n), onclick: () => { S.emoji = em; pickers(); drawCard(); validate(); } }, PI.el(n))); });
     Object.keys(C.COLORS).forEach((k) => colors.append(el('button', { type: 'button', 'data-v': k, 'aria-label': '가판대 색 ' + (COLOR_NAMES[k] || k), style: '--c:' + (W.CANDY[k] || W.CANDY.blue).main, onclick: () => { S.color = k; pickers(); drawCard(); validate(); } })));
     W.ANIMALS.forEach((an, i) => animals.append(el('button', { type: 'button', 'data-v': i, 'aria-label': an.name, onclick: () => { S.avatar = i; pickers(); drawCard(); validate(); } },
       el('canvas', { width: 40, height: 50, 'aria-hidden': 'true' }), el('span', { text: an.name }))));
@@ -567,7 +572,7 @@
       return { nick: $('#nick').value, title: $('#title').value, intro: $('#intro').value, shout: $('#shout').value, intent: $('#intent').value, howto: $('#howto').value,
         emoji: S.emoji, color: S.color, avatar: S.avatar, spot: S.spot };
     }
-    // 가판대 미리보기: 지도와 같은 픽셀 그림 위에 이모지 간판과 말풍선을 얹는다
+    // 가판대 미리보기: 지도와 같은 픽셀 그림 위에 간판 그림과 말풍선을 얹는다
     function drawCard() {
       const f = C.checkFields(fields()).clean;
       const cv = $('#stallCanvas'), g = cv.getContext('2d');
@@ -579,23 +584,25 @@
       g.drawImage(art.back, 9, 11);
       W.drawAvatar(g, 34, 46, S.avatar, S.color, 0, 0);
       g.drawImage(art.front, 9, 11);
-      $('#stallEmoji').textContent = f.emoji;
+      $('#stallEmoji').replaceChildren(appIcon(f.emoji));
       $('#stallShout').textContent = f.shout || '말풍선에 쓸 말';
       $('#stallShout').classList.toggle('empty', !f.shout);
       $('#stallTitle').textContent = (f.title || '앱 이름') + ' · ' + (f.nick || '닉네임');
-      $('#stallSpot').textContent = S.spot ? zoneName(S.spot) + ' · ' + S.spot + ' 자리' : '자리는 5단계에서 골라요';
+      if (S.spot) rich($('#stallSpot'), zoneIcon(S.spot), zoneName(S.spot) + ' · ' + S.spot + ' 자리'); else $('#stallSpot').textContent = '자리는 5단계에서 골라요';
       const n = C.cleanLine($('#shout').value).length;
       $('#shoutCount').textContent = n + ' / ' + C.LIMIT.shout;
       $('#shoutCount').classList.toggle('over', n > C.LIMIT.shout);
     }
-    const zoneName = (spot) => { const z = W.ZONES.find((x) => x.id === spot[0]); return z ? z.emoji + ' ' + z.name : ''; };
+    const zoneOf = (spot) => W.ZONES.find((x) => x.id === String(spot)[0]);
+    const zoneName = (spot) => { const z = zoneOf(spot); return z ? z.name : ''; };
+    const zoneIcon = (spot) => { const z = zoneOf(spot); return z ? z.icon : ''; };
 
     // 5. 자리 고르기: 지도 그림 + 구역별 자리 단추(단추가 진짜 고르는 곳, 지도는 위치를 보여 준다)
     const zonesBox = $('#spotZones');
     W.ZONES.forEach((z) => {
       const grid = el('div', { class: 'spot-grid' });
       C.SPOTS.filter((id) => id[0] === z.id).forEach((id) => grid.append(el('button', { type: 'button', class: 'spot', 'data-v': id, text: id, onclick: () => pickSpot(id) })));
-      zonesBox.append(el('fieldset', { class: 'zone-set', style: '--zc:' + z.col }, el('legend', { text: z.emoji + ' ' + z.id + ' ' + z.name }), grid));
+      zonesBox.append(el('fieldset', { class: 'zone-set', style: '--zc:' + z.col }, el('legend', null, PI.el(z.icon), ' ' + z.id + ' ' + z.name), grid));
     });
     const own = () => (S.mode === 'edit' && S.target ? S.target.spot : '');
     const free = (id) => !S.taken.has(id) || id === own();
@@ -615,7 +622,7 @@
       const pin = $('#spotPin'), s = W.SPOT[S.spot];
       pin.hidden = !s;
       if (s) { pin.style.left = (s.cx / (W.W * W.T) * 100) + '%'; pin.style.top = (s.y / (W.H * W.T) * 100) + '%'; }
-      $('#spotNow').textContent = S.spot ? zoneName(S.spot) + ' · ' + S.spot + ' 자리를 골랐어요.' : '아직 자리를 고르지 않았어요.';
+      if (S.spot) rich($('#spotNow'), zoneIcon(S.spot), zoneName(S.spot) + ' · ' + S.spot + ' 자리를 골랐어요.'); else $('#spotNow').textContent = '아직 자리를 고르지 않았어요.';
     }
     async function loadMap() {
       $('#spotNow').textContent = '놀이공원 지도를 불러오는 중이에요…';
@@ -734,7 +741,7 @@
       $('#tab-edit').hidden = true;
       const done = $('#done');
       done.hidden = false;
-      $('#doneTitle').textContent = d.edited ? '고친 내용을 올렸어요! 🛠️' : '올렸어요! 🎉';
+      rich($('#doneTitle'), d.edited ? 'tools' : 'party', d.edited ? '고친 내용을 올렸어요!' : '올렸어요!', true);
       const holdText = d.hold && d.hold.length ? ' (확인할 점: ' + d.hold.map((h) => h.kind).join(', ') + ')' : '';
       $('#doneStatus').textContent = d.status === '공개' ? zoneName(d.spot) + ' ' + d.spot + ' 자리에 가판대가 섰어요. 친구들에게 자리를 알려 주세요.' :
         d.status === '대기' ? '선생님이 확인한 뒤 ' + d.spot + ' 자리에 가판대가 서요.' + holdText : '지금은 숨겨져 있어요. 선생님께 여쭤보세요.';
@@ -746,7 +753,7 @@
       $('#ticket').classList.toggle('no-stub', !d.editCode);
       if (d.editCode) $('#doneCode').textContent = fmtCode(d.editCode);
       const em = $('#doneEmoji');
-      em.textContent = S.emoji;
+      em.replaceChildren(appIcon(S.emoji));
       em.style.setProperty('--bg', C.COLORS[S.color] || C.COLORS.blue);
       done.scrollIntoView({ block: 'start' });
       FX.confetti();
