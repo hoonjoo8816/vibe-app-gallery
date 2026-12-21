@@ -71,6 +71,9 @@
   // 열린 창이 있으면 걷기·단축키를 멈춘다. close 이벤트를 세지 않고 지금 열린 창을 바로 본다.
   Object.defineProperty(S, 'dialogs', { get: () => !!document.querySelector('dialog[open]') });
   window.Park = S;   // 시험·확인용
+  // 놀이공원 NPC(방문객·꼬마 탐험대·띵봇·무대·풍선 아저씨). npc.js가 없어도 놀이공원은 그대로 돈다.
+  const NPC = S.npc = window.ParkNPC ? window.ParkNPC.create({ apps: () => S.apps, bySpot: () => S.bySpot }) : null;
+  S.balloon = '';
 
   function loadMe() {
     const m = store.get('vg:me', null);
@@ -130,6 +133,7 @@
         g.fillRect(x - ox - 5, y - oy - 1, 10, 2); g.fillRect(x - ox - 4, y - oy, 8, 1);
         const step = who.moving ? [1, 0, 2, 0][Math.floor(who.walk / 7) % 4] : 0;
         W.drawAvatar(g, x - ox, y - oy, who.av, who.col, who.dir || 0, step);
+        if (who.balloon && NPC) window.ParkNPC.drawBalloon(g, x - ox, y - oy, who.balloon, S.t, reduce.matches, who.dir === 1);
       }
     };
   }
@@ -145,8 +149,12 @@
       const b = it.box;
       if (!b || (b[2] >= ox && b[0] <= ox + bw && b[3] >= oy && b[1] <= oy + bh)) vis.push(it);
     }
+    if (NPC) for (const it of NPC.items()) {
+      const b = it.box;
+      if (b[2] >= ox && b[0] <= ox + bw && b[3] >= oy && b[1] <= oy + bh) vis.push(it);
+    }
     S.peers.forEach((p) => vis.push(playerItem(p)));
-    vis.push(playerItem(Object.assign({}, S.me, S.p)));
+    vis.push(playerItem(Object.assign({}, S.me, S.p, { balloon: S.balloon })));
     vis.sort((a, b) => a.y - b.y);
     for (const it of vis) it.draw(bg, ox, oy, t, calm);
     // 가까운 가판대 표시: 통통 튀는 화살표
@@ -289,6 +297,14 @@
       }
     });
     later.forEach((b) => bubble(b[0], b[1], b[2], b[3]));
+    // NPC: 이름표(하늘색), 혼잣말(「말풍선 숨기기」면 숨김), 무대 간판
+    if (NPC) NPC.labels(S.t).forEach((l) => {
+      if (!onScreen(l.x, l.y)) return;
+      const x = sx(l.x);
+      if (l.title) { plate(x, sy(l.y) - dp(24), l.title, { size: 11, bg: '#ffcf33', bold: true }); return; }
+      if (l.plate) plate(x, sy(l.y + 2), l.plate, { size: 9, bg: '#dff3ff' });
+      if (l.bubble && !S.chatHidden) bubble(x, sy(l.y - l.top), l.bubble, { maxW: 150, lines: 2, size: clamp(Math.round(u * 3.6), 10, 12), bg: '#f2fbff' });
+    });
     // 친구들과 나: 이름표, 말풍선, 표정
     const now = performance.now();
     const people = [];
@@ -400,6 +416,14 @@
       const d = dx * dx + dy * dy * 2;
       if (d < bd) { bd = d; best = th; }
     }
+    if (!best && NPC) {
+      for (const th of NPC.things()) {
+        const dx = Math.abs(th.fx - S.p.x), dy = Math.abs(th.fy - S.p.y);
+        if (dx > 22 || dy > 15) continue;
+        const d = dx * dx + dy * dy * 2;
+        if (d < bd) { bd = d; best = th; }
+      }
+    }
     if (best !== S.near) { S.near = best; showPrompt(); }
   }
 
@@ -426,6 +450,7 @@
       text = app ? '「' + app.title + '」 가판대 보기' : n.spot.id + (S.reserved.has(n.spot.id) ? ' 준비 중인 자리' : ' 빈 자리 살펴보기');
     } else if (n.kind === 'booth') text = '가판대 접수처';
     else if (n.kind === 'board') text = '안내판 읽기';
+    else if (n.kind === 'npc' || n.kind === 'stage') text = NPC.prompt(n);
     else text = n.sign.zone.emoji + ' ' + n.sign.zone.name + ' 표지판';
     $('#promptText').textContent = text;
     box.hidden = false;
@@ -453,7 +478,12 @@
     if (th.kind === 'stall') openStall(th.spot);
     else if (th.kind === 'booth') openDialog($('#boothDlg'));
     else if (th.kind === 'board') openDialog($('#helpDlg'));
-    else if (th.kind === 'sign') {
+    else if ((th.kind === 'npc' || th.kind === 'stage') && NPC) {
+      const r = NPC.talk(th, S.t, S.p.x, S.p.y);
+      if (r.bot) openBot();
+      if (r.balloon) { S.balloon = r.balloon; toast('🎈 풍선을 받았어요! 들고 다니며 구경해요'); }
+      if (r.cheer && !reduce.matches) S.emos.set(S.myId || 'me', { e: '💖', until: performance.now() + 1800 });
+    } else if (th.kind === 'sign') {
       const z = th.sign.zone, used = W.SPOTS.filter((s) => s.zone === z.id && S.bySpot[s.id]).length;
       toast(z.emoji + ' ' + z.id + ' ' + z.name + ' · 가판대 ' + C.PER_ZONE + '자리 중 ' + used + '곳에 친구들이 있어요');
     }
@@ -553,6 +583,33 @@
     if (e.origin !== location.origin || !e.data || e.data.vg !== 'close') return;
     if ($('#appDlg').open) $('#appDlg').close();
   });
+
+  /* ───────── 띵봇의 추천 가판대: 스티커가 적은 가판대를 더 자주 골라 준다 ───────── */
+
+  let botLast = '';
+  const BOT_LINES = ['삐빅! 오늘은 이 가판대를 추천해요.', '삐빅! 제 기록에 따르면 이 가판대가 재밌어요.', '삐빅! 여기 들러 보면 좋겠어요.'];
+  function pickBot() {
+    const apps = S.apps.filter((a) => W.SPOT[a.spot]);
+    const has = apps.length > 0;
+    $('#botPick').hidden = !has; $('#botIntro').hidden = !has; $('#botGo').hidden = !has;
+    $('#botNext').hidden = apps.length < 2; $('#botBuild').hidden = has;
+    if (!has) { $('#botLine').textContent = '삐빅! 아직 가판대가 하나도 없어요. 첫 가판대의 주인공이 되어 볼래요?'; S.botPick = null; return; }
+    const total = (a) => a.counts ? (a.counts.idea || 0) + (a.counts.useful || 0) + (a.counts.design || 0) : 0;
+    const pool = apps.length > 1 ? apps.filter((a) => a.id !== botLast) : apps;
+    const weights = pool.map((a) => 1 / (1 + total(a)));
+    let r = Math.random() * weights.reduce((x, y) => x + y, 0), a = pool[0];
+    for (let i = 0; i < pool.length; i++) { r -= weights[i]; if (r <= 0) { a = pool[i]; break; } }
+    botLast = a.id; S.botPick = a;
+    $('#botLine').textContent = total(a) ? BOT_LINES[Math.floor(Math.random() * BOT_LINES.length)] : '삐빅! 아직 응원 스티커가 없는 가판대예요. 첫 응원을 남겨 볼까요?';
+    $('#botEmoji').textContent = a.emoji || '💡';
+    $('#botEmoji').style.setProperty('--bg', (W.CANDY[a.color] || W.CANDY.blue).light);
+    $('#botApp').textContent = a.title;
+    $('#botBy').textContent = a.nick + ' · ' + zoneOf(a.spot[0]).emoji + ' ' + a.spot;
+    $('#botIntro').textContent = a.intro || '';
+  }
+  function openBot() { pickBot(); openDialog($('#botDlg')); ($('#botGo').hidden ? $('#botBuild') : $('#botGo')).focus(); }
+  $('#botNext').addEventListener('click', pickBot);
+  $('#botGo').addEventListener('click', () => { const a = S.botPick; $('#botDlg').close(); if (a) goTo(a.spot); });
 
   /* ───────── 가판대 찾기 ───────── */
 
@@ -884,7 +941,7 @@
   }
   function thingAt(p) {
     let hit = null;
-    for (const th of S.things) {
+    for (const th of NPC ? S.things.concat(NPC.things()) : S.things) {
       const b = th.box;
       if (p.x >= b[0] && p.x <= b[2] && p.y >= b[1] && p.y <= b[3]) { if (!hit || th.fy > hit.fy) hit = th; }
     }
@@ -928,6 +985,7 @@
     S.t += dt;
     if (!S.dialogs) step(dt); else S.p.moving = false;
     peersStep(dt);
+    if (NPC) NPC.step(dt, S.t, { calm: reduce.matches, px: S.p.x, py: S.p.y, onScreen: (x, y) => onScreen(x, y, 4) });
     camera(dt);
     live.tick(now);
     if (!document.hidden && !S.appOpen) { render(); drawMini(); }

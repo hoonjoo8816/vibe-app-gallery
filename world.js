@@ -201,12 +201,17 @@ var ParkWorld = (function () {
   block(37, 36, 39, 38);
   var BOARD = { tx: 42, ty: 36, fx: 43 * T, fy: 38.6 * T };
   block(42, 36, 43, 37);
-  var CART = { tx: 59, ty: 37 };
-  block(59, 37, 60, 38);
+  var CART = { tx: 40, ty: 41 };
+  block(40, 41, 41, 42);
+  // 공연 무대(광장 오른쪽 끝). 무대 위에서 NPC 아이돌이 공연하고, 앞에서 팬들이 응원한다.
+  var STAGE = { tx0: 57, ty0: 38, tx1: 64, ty1: 40 };
+  STAGE.x = STAGE.tx0 * T; STAGE.y = STAGE.ty0 * T; STAGE.w = (STAGE.tx1 - STAGE.tx0 + 1) * T;
+  STAGE.cx = STAGE.x + STAGE.w / 2; STAGE.front = (STAGE.ty1 + 1) * T;
+  block(STAGE.tx0, STAGE.ty0, STAGE.tx1, STAGE.ty1);
   var BENCHES = [{ tx: 39, ty: 45 }, { tx: 58, ty: 45 }, { tx: 45, ty: 36 }, { tx: 55, ty: 36 }];
   BENCHES.forEach(function (b) { block(b.tx, b.ty, b.tx + 1, b.ty); });
   [[45, 39], [54, 39], [45, 43], [54, 43]].forEach(function (p) { LAMPS.push({ tx: p[0], ty: p[1] }); block(p[0], p[1], p[0], p[1]); });
-  [[36, 46], [37, 46], [62, 46], [63, 46], [63, 36], [63, 37]].forEach(function (p) { setTile(p[0], p[1], TILE.flower); });
+  [[36, 46], [37, 46], [62, 46], [63, 46]].forEach(function (p) { setTile(p[0], p[1], TILE.flower); });
 
   function blocked(tx, ty) { return tx < 0 || ty < 0 || tx >= W || ty >= H || solid[ty * W + tx] === 1; }
   function tileAt(tx, ty) { return tx < 0 || ty < 0 || tx >= W || ty >= H ? TILE.hedge : tiles[ty * W + tx]; }
@@ -784,6 +789,48 @@ var ParkWorld = (function () {
     g.drawImage(prop('cart'), x - 1, y - 1);
   }
 
+  // 공연 무대: 뒤판(별 간판·전구), 스피커, 분홍 마루, 앞면 전구
+  function stageDraw(g, ox, oy, t, calm) {
+    var x = STAGE.x - ox, y = STAGE.y - oy, w = STAGE.w;
+    var on = function (i) { return calm || (i + Math.floor(t * 3)) % 3 !== 0; };
+    // 뒤판
+    rect(g, x + 6, y - 30, w - 12, 40, INK);
+    rect(g, x + 7, y - 29, w - 14, 38, '#4a3687');
+    rect(g, x + 7, y - 29, w - 14, 2, '#6c55b5');
+    for (var i = 0; i < 12; i++) {
+      var bx = x + 11 + i * (w - 22) / 11;
+      dot(g, bx, y - 27, on(i) ? (i % 2 ? '#fff36b' : '#ffffff') : '#8a76c9');
+    }
+    // 가운데 별 간판
+    var sx = x + w / 2, sy = y - 12;
+    var star = function (r, col) {
+      g.fillStyle = col; g.beginPath();
+      for (var k = 0; k < 10; k++) {
+        var a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? r * 0.45 : r;
+        var px = Math.round(sx + Math.cos(a) * rr), py = Math.round(sy + Math.sin(a) * rr);
+        if (k) g.lineTo(px, py); else g.moveTo(px, py);
+      }
+      g.closePath(); g.fill();
+    };
+    star(12, INK); star(10, '#ffcf33'); star(5, '#fff6b0');
+    // 양쪽 스피커
+    [x + 1, x + w - 17].forEach(function (px) {
+      rect(g, px, y - 10, 16, 30, INK); rect(g, px + 1, y - 9, 14, 28, '#3a3550');
+      ellipse(g, px + 8, y - 2, 4, 4, '#1f1b2e'); ellipse(g, px + 8, y - 2, 2, 2, '#6b6880');
+      ellipse(g, px + 8, y + 10, 5, 5, '#1f1b2e'); ellipse(g, px + 8, y + 10, 2.5, 2.5, '#6b6880');
+    });
+    // 마루
+    rect(g, x + 1, y + 6, w - 2, 37, INK);
+    rect(g, x + 2, y + 7, w - 4, 35, '#ffb8d2');
+    for (var r = 0; r < 4; r++) rect(g, x + 2, y + 14 + r * 8, w - 4, 1, '#f39ab9');
+    for (var c = 0; c < 7; c++) rect(g, x + 10 + c * 16 + (c % 2) * 6, y + 7, 1, 35, '#f7a8c5');
+    rect(g, x + 2, y + 7, w - 4, 1, '#ffd6e5');
+    // 앞면과 전구
+    rect(g, x, y + 42, w, 7, INK);
+    rect(g, x + 1, y + 43, w - 2, 5, '#9a3f78');
+    for (var j = 0; j < 15; j++) dot(g, x + 4 + j * (w - 8) / 14, y + 45, on(j + 1) ? (j % 3 === 0 ? '#5ff0ff' : j % 3 === 1 ? '#fff36b' : '#ff8fc0') : '#6b2a55');
+  }
+
   // 정문 기둥(다른 것과 함께 앞뒤를 가린다)과 아치 간판(늘 맨 위: 그 아래로 지나간다)
   function gatePillars(g, ox, oy) {
     var x0 = GATE.x0 * T - ox, x1 = (GATE.x1 + 1) * T - ox, yb = 49 * T - oy;
@@ -836,6 +883,7 @@ var ParkWorld = (function () {
     BENCHES.forEach(function (bn) { items.push({ kind: 'prop', y: (bn.ty + 1) * T - 2, box: [bn.tx * T, bn.ty * T, bn.tx * T + 32, (bn.ty + 1) * T + 2], draw: function (g, ox, oy) { g.drawImage(prop('bench'), bn.tx * T - ox, bn.ty * T - oy); } }); });
     items.push({ kind: 'prop', y: (BOARD.ty + 2) * T, box: [BOARD.tx * T - 2, BOARD.ty * T, BOARD.tx * T + 34, (BOARD.ty + 2) * T + 2], draw: function (g, ox, oy) { g.drawImage(prop('board'), BOARD.tx * T - ox - 1, BOARD.ty * T - oy); } });
     items.push({ kind: 'prop', y: (CART.ty + 2) * T, box: [CART.tx * T - 4, CART.ty * T - 12, CART.tx * T + 36, (CART.ty + 2) * T + 2], draw: function (g, ox, oy, t, calm) { cartDraw(g, ox, oy, t, calm); } });
+    items.push({ kind: 'prop', y: STAGE.y, box: [STAGE.x - 2, STAGE.y - 32, STAGE.x + STAGE.w + 2, STAGE.front + 2], draw: function (g, ox, oy, t, calm) { stageDraw(g, ox, oy, t, calm); } });
     items.push({ kind: 'ride', y: (FOUNTAIN.ty1 + 1) * T, box: [FOUNTAIN.cx - 62, FOUNTAIN.cy - 52, FOUNTAIN.cx + 62, FOUNTAIN.cy + 40], draw: function (g, ox, oy, t, calm) { fountainDraw(g, ox, oy, t, calm); } });
     items.push({ kind: 'prop', y: 49 * T, box: [GATE.x0 * T - 8, 49 * T - 96, (GATE.x1 + 1) * T + 8, 49 * T], draw: function (g, ox, oy) { gatePillars(g, ox, oy); } });
     items.push({ kind: 'over', y: 1e9, box: [GATE.x0 * T - 8, 49 * T - 96, (GATE.x1 + 1) * T + 8, 49 * T - 66], draw: function (g, ox, oy, t) { gateDraw(g, ox, oy, t); } });
@@ -864,12 +912,17 @@ var ParkWorld = (function () {
     for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) rect(g, x * s, y * s, s, s, col[tiles[y * W + x]]);
     RIDES.forEach(function (z) { var a = z.area; rect(g, a.x0 * s + 2, a.y0 * s + 2, (a.x1 - a.x0 + 1) * s - 4, (a.y1 - a.y0 + 1) * s - 4, z.col); });
     ellipse(g, FOUNTAIN.cx / T * s, FOUNTAIN.cy / T * s, 7, 4, '#5fc4ee');
+    rect(g, STAGE.tx0 * s + 1, STAGE.ty0 * s, (STAGE.tx1 - STAGE.tx0 + 1) * s - 2, (STAGE.ty1 - STAGE.ty0 + 1) * s, '#ff8fc0');
+    rect(g, STAGE.tx0 * s + 1, STAGE.ty0 * s, (STAGE.tx1 - STAGE.tx0 + 1) * s - 2, 2, '#4a3687');
     return c;
   }
 
   return {
     T: T, W: W, H: H, INK: INK, CANDY: CANDY, COLOR_KEYS: COLOR_KEYS, ANIMALS: ANIMALS,
     ZONES: ZONES, SPOTS: SPOTS, SPOT: SPOT, SIGNS: SIGNS, BOOTH: BOOTH, BOARD: BOARD, FOUNTAIN: FOUNTAIN, GATE: GATE, SPAWN: SPAWN, PLAZA: PLAZA,
+    STAGE: STAGE, CART: CART, BENCHES: BENCHES, tileAt: tileAt, TILE: TILE,
+    // npc.js가 같은 붓으로 그리도록 내보낸다
+    art: { canvas: canvas, rect: rect, dot: dot, ellipse: ellipse, ring: ring, line: line, tri: tri, outline: outline, flip: flip, rng: rng },
     blocked: blocked, ground: ground, scene: scene, snapshot: snapshot, miniMap: miniMap,
     avatar: avatar, drawAvatar: drawAvatar, stallArt: stallArt, prop: prop,
     _tiles: tiles

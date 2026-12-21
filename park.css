@@ -323,6 +323,10 @@ dialog.appdlg[open] { display: flex; }
 .err { min-height: 1.2em; margin: 6px 0 0; font-size: 13px; color: #c2185b; }
 
 /* 접수처·안내판 */
+.bot-say { background: #dff3ff; }
+.bot-pick { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 10px 12px; background: #fff; border: 2px solid var(--ink); border-radius: 12px; box-shadow: 0 3px 0 var(--ink); }
+.bot-intro { margin: 10px 2px 0; font-size: 14px; line-height: 1.55; color: #4b4066; }
+.bot-intro:empty { display: none; }
 .npc { margin: 0; padding: 10px 12px; background: #fff0a6; border: 2px solid var(--ink); border-radius: 12px; }
 .npc b { display: block; font: 700 13px var(--pix); }
 .how { margin: 14px 0 0; padding-left: 22px; }
