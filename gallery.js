@@ -529,12 +529,40 @@
     $('#usePaste').addEventListener('click', () => {
       const t = $('#paste').value;
       if (!t.trim()) { $('#fileName').textContent = '붙여 넣은 코드가 없어요.'; return; }
+      linkNote('');
       loadHtml(t, '붙여 넣은 코드');
     });
     async function takeFile(f) {
       if (!/\.html?$/i.test(f.name)) { $('#fileName').textContent = '.html 파일을 골라 주세요. (지금 고른 파일: ' + f.name + ')'; return; }
+      linkNote('');
       loadHtml(await readHtmlFile(f), f.name);
     }
+    // 링크로 가져오기(link.js): GitHub은 바로, 다른 사이트는 읽기 보관소가 대신 받아 온다
+    const LINK = window.GalleryLink ? window.GalleryLink.create({ fetch: (u, o) => fetch(u, o), read: READ }) : null;
+    $('#linkBox').hidden = !LINK;
+    function linkNote(text) { $('#linkNote').textContent = text; $('#linkNote').hidden = !text; }
+    async function fromLink() {
+      const btn = $('#useLink');
+      if (!LINK || btn.disabled) return;
+      btn.disabled = true;
+      const token = ++S.token;
+      linkNote('');
+      $('#fileName').textContent = '링크에서 앱을 가져오고 있어요…';
+      let r;
+      try { r = await LINK.load($('#linkUrl').value); } catch (e) { r = { ok: false, why: '가져오다가 문제가 생겼어요. 잠시 뒤 다시 해 보세요.' }; }
+      btn.disabled = false;
+      if (token !== S.token) return;
+      if (!r.ok) { $('#fileName').textContent = r.why; $('#linkUrl').setAttribute('aria-invalid', 'true'); return; }
+      $('#linkUrl').removeAttribute('aria-invalid');
+      loadHtml(r.html, '링크 ' + r.name);
+      const parts = [];
+      if (r.files) parts.push('같은 사이트의 CSS·JS 파일 ' + r.files + '개를 함께 묶었어요.');
+      if (r.missed.length) parts.push('가져오지 못한 파일: ' + r.missed.slice(0, 4).join(', ') + (r.missed.length > 4 ? ' 외 ' + (r.missed.length - 4) + '개' : '') + '.');
+      if (r.remote) parts.push('그림·소리 같은 파일은 원래 사이트에서 불러와요. 원래 사이트를 지우면 그 부분이 안 보여요.');
+      linkNote(parts.join(' '));
+    }
+    $('#useLink').addEventListener('click', fromLink);
+    $('#linkUrl').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); fromLink(); } });
 
     function loadHtml(text, name) {
       S.html = text;
@@ -755,7 +783,7 @@
       form.hidden = false;
       const edit = S.mode === 'edit';
       $('#fileStep').textContent = edit ? '새 앱 파일 (바꿀 때만)' : '앱 파일';
-      $('#fileHint').textContent = edit ? '새 파일을 고르지 않으면 앱 내용은 그대로예요. 받은 스티커는 그대로 남아요.' : 'AI가 만들어 준 HTML 파일을 골라요. 바로 점검하고 미리 보여 줘요.';
+      $('#fileHint').textContent = edit ? '새 파일·코드·링크를 넣지 않으면 앱 내용은 그대로예요. 받은 스티커는 그대로 남아요.' : 'AI가 만들어 준 HTML 파일을 고르거나, 코드를 붙여 넣거나, GitHub 같은 사이트에 올린 앱 링크를 넣어요. 바로 점검하고 미리 보여 줘요.';
       sendBtn.textContent = edit ? '고친 내용 올리기' : '가판대 세우기';
       $('#deleteBox').hidden = !edit;
       pickers(); drawCard(); validate();
@@ -767,6 +795,7 @@
       ALL_FIELDS.forEach((k) => { $('#' + k).value = ''; $('#' + k).removeAttribute('aria-invalid'); });
       S.touched = {};
       $('#paste').value = '';
+      $('#linkUrl').value = ''; $('#linkUrl').removeAttribute('aria-invalid'); $('#linkNote').textContent = ''; $('#linkNote').hidden = true;
       $('#agree').checked = false;
       $('#fileName').textContent = '';
       $('#thumbNote').textContent = '';

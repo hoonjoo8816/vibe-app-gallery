@@ -18,6 +18,7 @@
 <script src="config.js"></script>
 <script src="icons.js"></script>
 <script src="checks.js"></script>
+<script src="link.js"></script>
 <script src="world.js"></script>
 <script src="gallery.js"></script>
 </head>
@@ -71,7 +72,16 @@
       <textarea id="paste" rows="7" spellcheck="false" placeholder="AI가 준 HTML 코드 전체를 붙여 넣으세요."></textarea>
       <button type="button" class="btn ghost" id="usePaste">이 코드로 점검하기</button>
     </details>
+    <details class="paste" id="linkBox">
+      <summary>GitHub 같은 사이트에 올린 앱 링크로 가져올래요</summary>
+      <p class="hint small" id="linkHelp">GitHub Pages(<code>아이디.github.io</code>), github.com의 HTML 파일 주소, Netlify·Vercel·Cloudflare Pages 주소를 넣어요. 앱 코드(같은 사이트의 CSS·JS 파일 포함)를 가져와 파일과 똑같이 점검해요. 나중에 사이트를 고치면 「내 앱 고치기」에서 링크를 다시 넣어요.</p>
+      <div class="link-row">
+        <input type="url" id="linkUrl" inputmode="url" autocomplete="off" spellcheck="false" aria-describedby="linkHelp" placeholder="https://아이디.github.io/내앱/">
+        <button type="button" class="btn ghost" id="useLink">이 링크에서 가져오기</button>
+      </div>
+    </details>
     <p class="file-name" id="fileName" role="status"></p>
+    <p class="hint small link-note" id="linkNote" hidden></p>
     <div id="checkOut"></div>
     <div class="preview" id="previewWrap" hidden>
       <p class="label">미리보기 · 놀이공원과 똑같이 분리된 칸에서 실행돼요</p>

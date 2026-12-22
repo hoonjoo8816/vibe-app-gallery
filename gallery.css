@@ -289,7 +289,7 @@ main.wrap { position: relative; z-index: 2; }
 .hint.small { margin: 4px 0 0; font-size: 14px; }
 .row { display: flex; flex-wrap: wrap; gap: 10px; }
 .row input { flex: 1 1 200px; }
-.panel input:not([type]), .panel input[type=text], .panel textarea, .row input {
+.panel input:not([type]), .panel input[type=text], .panel input[type=url], .panel textarea, .row input {
   width: 100%; min-height: 50px; padding: 10px 15px; border: 2px solid var(--line); border-radius: 14px; background: #fff;
   transition: border-color .2s, box-shadow .2s;
 }
@@ -315,6 +315,11 @@ main.wrap { position: relative; z-index: 2; }
 .paste summary { padding: 6px 0; color: var(--blue-d); font-weight: 750; cursor: pointer; }
 .paste textarea { margin: 8px 0 10px; font: 14px/1.5 var(--mono); }
 .file-name { min-height: 1.5em; margin: 12px 0 0; color: var(--mute); font-weight: 650; }
+.link-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; }
+.link-row input { flex: 1 1 260px; font: 15px/1.4 var(--mono); }
+.link-row .btn { flex: 0 0 auto; }
+.link-note { margin: 6px 0 0; }
+.link-note[hidden] { display: none; }
 
 .check { margin: 12px 0 0; padding: 14px 16px; border-radius: 16px; }
 .check strong { display: block; margin-bottom: 4px; }
