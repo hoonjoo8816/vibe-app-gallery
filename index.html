@@ -113,6 +113,9 @@
       <button type="button" class="pbtn small" id="pauseBtn"><i class="pi pi-pause" aria-hidden="true"></i><span id="pauseLbl">대화 멈추기</span></button>
     </div>
     <p class="tp-state" id="pauseState" role="status"></p>
+    <div class="tp-row" id="gamesRow">
+      <button type="button" class="pbtn small" id="gamesBtn"><i class="pi pi-watergun" aria-hidden="true"></i><span id="gamesLbl">미니게임 멈추기</span></button>
+    </div>
     <details class="tp-people" id="tpPeople">
       <summary><i class="pi pi-hush" aria-hidden="true"></i> 한 친구 대화 쉬게 하기 (<span id="tpCount">0</span>명 접속)</summary>
       <ul id="tpList"></ul>
@@ -135,6 +138,41 @@
   <button type="button" class="pbtn round" id="chatToggle" hidden aria-expanded="false" aria-controls="chat" aria-label="대화창 열기"><i class="pi pi-chat" aria-hidden="true"></i></button>
   <button type="button" class="act" id="act" aria-label="살펴보기">살펴<br>보기</button>
 </div>
+
+<!-- 미니게임: 물총 칸, 휴대폰 쏘기 단추, 딱지 도전 알림 -->
+<div class="gun-hud" id="gunHud" hidden>
+  <i class="pi pi-watergun" aria-hidden="true"></i>
+  <span class="ammo" id="gunAmmo" role="img" aria-label="남은 물"></span>
+  <button type="button" class="pbtn small" id="gunDrop">내려놓기</button>
+</div>
+<button type="button" class="shoot" id="shootBtn" aria-label="물총 쏘기" hidden><i class="pi pi-drop" aria-hidden="true"></i>쏘기</button>
+<div class="dj-ask" id="djAsk" role="alertdialog" aria-labelledby="djAskText" hidden>
+  <i class="pi pi-ddakji" aria-hidden="true"></i>
+  <p id="djAskText"></p>
+  <button type="button" class="pbtn pink small" id="djAskYes">좋아요</button>
+  <button type="button" class="pbtn small" id="djAskNo">다음에</button>
+</div>
+
+<!-- 딱지치기 판 -->
+<dialog class="pix dj" id="djDlg" aria-labelledby="djTitle">
+  <div class="dlg-head">
+    <h2 id="djTitle"><i class="pi pi-ddakji" aria-hidden="true"></i> 딱지치기</h2>
+    <button type="button" class="x" data-close aria-label="그만하고 닫기">✕</button>
+  </div>
+  <div class="dlg-body">
+    <p class="dj-vs"><b id="djMe"></b> <span>VS</span> <b id="djOp"></b></p>
+    <canvas class="dj-view" id="djView" width="320" height="170" aria-hidden="true"></canvas>
+    <p class="dj-say" id="djSay" role="status" aria-live="polite"></p>
+    <div class="dj-gauge" id="djGauge" aria-hidden="true"><span class="zone" id="djZone"></span><span class="needle" id="djNeedle"></span></div>
+    <div class="dj-meta"><span class="dj-time"><span id="djTime"></span></span><small id="djLeft"></small></div>
+    <div class="dlg-actions">
+      <button type="button" class="pbtn pink big" id="djHit"><i class="pi pi-ddakji" aria-hidden="true"></i> 내리치기! <kbd>Space</kbd></button>
+      <button type="button" class="pbtn yellow big" id="djAgain" hidden><i class="pi pi-refresh" aria-hidden="true"></i> 한 판 더</button>
+      <button type="button" class="pbtn" id="djClose" hidden>닫기</button>
+    </div>
+    <p class="dj-rule">바늘이 초록 칸에 들어왔을 때 내리치면 상대 딱지가 잘 뒤집혀요. 한 사람에 5번씩 번갈아 쳐요.</p>
+  </div>
+</dialog>
 
 <!-- 가판대 -->
 <dialog class="pix stall" id="stallDlg" aria-labelledby="sTitle">
@@ -266,6 +304,16 @@
       <li><b><i class="pi pi-balloon" aria-hidden="true"></i> 풍선 아저씨</b>: 풍선 수레 옆에 있어요. 말을 걸면 풍선을 줘요.</li>
       <li><b><i class="pi pi-flag" aria-hidden="true"></i> 꼬마 탐험대</b>와 방문객들도 가판대와 놀이기구를 구경하고 있어요. 이 친구들은 내 화면에만 보이는 놀이공원 손님이에요.</li>
     </ul>
+    <h3 id="gameHelp"><i class="pi pi-watergun" aria-hidden="true"></i> 미니게임</h3>
+    <ul>
+      <li><b>물총싸움</b>: 분수 옆 「물총 대여소」에서 물총을 받아요. 물총을 든 친구끼리만 맞아요. 앱을 써 보는 친구는 맞지 않아요.</li>
+      <li>바라보는 쪽으로 <kbd>Space</kbd>(휴대폰은 「쏘기」)를 눌러 쏴요. 물은 8발이고, 분수 옆에 서면 다시 차요.</li>
+      <li>세 번 맞으면 잠깐 기절했다가 어지러워서 방향이 반대로 움직여요. 그 뒤 잠깐 동안은 맞지 않아요.</li>
+      <li>그만하려면 대여소에 물총을 돌려주거나 「내려놓기」를 눌러요.</li>
+      <li><b>딱지치기</b>: 친구 가까이 가서 <kbd>E</kbd>를 누르거나 친구를 눌러 도전해요. 친구가 「좋아요」를 누르면 시작해요.</li>
+      <li>바늘이 초록 칸에 들어올 때 내리치면 상대 딱지가 잘 뒤집혀요. 혼자일 때는 띵봇에게 말을 걸어 연습해요.</li>
+      <li>점수나 순위는 남지 않아요. 싫다는 친구에게는 다시 조르지 않아요.</li>
+    </ul>
     <h3 id="musicHelp"><i class="pi pi-sound" aria-hidden="true"></i> 배경음</h3>
     <ul>
       <li>위쪽 스피커 단추나 <kbd>M</kbd>으로 켜고 꺼요. 정한 것은 이 기기에만 기억돼요.</li>
@@ -311,12 +359,14 @@
     <div class="dlg-actions">
       <button type="button" class="pbtn yellow big" id="botGo"><i class="pi pi-go" aria-hidden="true"></i> 데려다 줘</button>
       <button type="button" class="pbtn" id="botNext"><i class="pi pi-refresh" aria-hidden="true"></i> 다른 곳 추천</button>
+      <button type="button" class="pbtn pink" id="botDj"><i class="pi pi-ddakji" aria-hidden="true"></i> 딱지치기 연습</button>
       <a class="pbtn yellow big to-upload" id="botBuild" href="upload.html" hidden><i class="pi pi-tent" aria-hidden="true"></i> 첫 가판대 세우기</a>
     </div>
   </div>
 </dialog>
 
 <script src="music.js"></script>
+<script src="games.js"></script>
 <script src="park.js"></script>
 </body>
 </html>

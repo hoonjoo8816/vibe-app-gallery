@@ -208,6 +208,10 @@ var ParkWorld = (function () {
   STAGE.x = STAGE.tx0 * T; STAGE.y = STAGE.ty0 * T; STAGE.w = (STAGE.tx1 - STAGE.tx0 + 1) * T;
   STAGE.cx = STAGE.x + STAGE.w / 2; STAGE.front = (STAGE.ty1 + 1) * T;
   block(STAGE.tx0, STAGE.ty0, STAGE.tx1, STAGE.ty1);
+  // 물총 대여소(분수 오른쪽). 실시간 방(realtime/src/games.js)의 GAME.stand·standTile과 같아야 한다.
+  var WATER = { tx: 55, ty: 41 };
+  WATER.x = WATER.tx * T; WATER.y = WATER.ty * T; WATER.fx = (WATER.tx + 1) * T; WATER.fy = (WATER.ty + 2.6) * T;
+  block(WATER.tx, WATER.ty, WATER.tx + 1, WATER.ty + 1);
   var BENCHES = [{ tx: 39, ty: 45 }, { tx: 58, ty: 45 }, { tx: 45, ty: 36 }, { tx: 55, ty: 36 }];
   BENCHES.forEach(function (b) { block(b.tx, b.ty, b.tx + 1, b.ty); });
   [[45, 39], [54, 39], [45, 43], [54, 43]].forEach(function (p) { LAMPS.push({ tx: p[0], ty: p[1] }); block(p[0], p[1], p[0], p[1]); });
@@ -867,6 +871,28 @@ var ParkWorld = (function () {
       rect(g, 4, 18, 26, 8, '#ff6f9c'); rect(g, 4, 18, 26, 2, '#ffc4d7');
       ellipse(g, 9, 27, 3, 3, INK); ellipse(g, 25, 27, 3, 3, INK);
       rect(g, 16, 6, 1, 12, '#ffffff');
+    } else if (name === 'water') {
+      // 물총 대여소: 하늘색·흰 줄무늬 차양, 물통, 계산대 위에 진열한 물총 셋
+      c = canvas(34, 42); g = c.getContext('2d');
+      rect(g, 3, 10, 2, 28, '#5a4b8a'); rect(g, 29, 10, 2, 28, '#5a4b8a');
+      for (var wi = 0; wi < 6; wi++) {
+        var wc = wi % 2 ? '#ffffff' : '#4db8ff';
+        rect(g, 1 + wi * 5.4, 2, 5.4, 8, wc);
+        ellipse(g, 3.7 + wi * 5.4, 10, 2.7, 2, wc);
+      }
+      rect(g, 1, 2, 32, 1, '#bfe9ff');
+      // 물통(뒤)
+      rect(g, 7, 13, 8, 11, '#2f7fbf'); rect(g, 8, 14, 6, 9, '#bfe9ff'); rect(g, 8, 18, 6, 5, '#4db8ff'); rect(g, 9, 15, 1, 2, '#ffffff');
+      rect(g, 10, 12, 2, 1, '#2f7fbf');
+      // 계산대
+      rect(g, 2, 26, 30, 12, '#2fd6a6'); rect(g, 2, 26, 30, 2, '#aef2dc'); rect(g, 2, 36, 30, 2, '#1a9e79');
+      // 앞판의 물방울 무늬
+      [8, 17, 26].forEach(function (dx) { rect(g, dx, 30, 1, 1, '#ffffff'); rect(g, dx - 1, 31, 3, 2, '#ffffff'); rect(g, dx, 33, 1, 1, '#ffffff'); });
+      // 진열한 물총
+      [['#ffcf33', 17], ['#ff6f9c', 23]].forEach(function (gp) {
+        var gx = gp[1];
+        rect(g, gx, 22, 6, 2, gp[0]); rect(g, gx + 6, 22, 1, 1, '#ff4d5e'); rect(g, gx + 1, 24, 2, 2, gp[0]); rect(g, gx + 2, 20, 3, 2, '#6fd0ff');
+      });
     }
     propCache[name] = outline(c);
     return propCache[name];
@@ -1353,6 +1379,7 @@ var ParkWorld = (function () {
     BENCHES.forEach(function (bn) { items.push({ kind: 'prop', y: (bn.ty + 1) * T - 2, box: [bn.tx * T, bn.ty * T, bn.tx * T + 32, (bn.ty + 1) * T + 2], draw: function (g, ox, oy) { g.drawImage(prop('bench'), bn.tx * T - ox, bn.ty * T - oy); } }); });
     items.push({ kind: 'prop', y: (BOARD.ty + 2) * T, box: [BOARD.tx * T - 2, BOARD.ty * T, BOARD.tx * T + 34, (BOARD.ty + 2) * T + 2], draw: function (g, ox, oy) { g.drawImage(prop('board'), BOARD.tx * T - ox - 1, BOARD.ty * T - oy); } });
     items.push({ kind: 'prop', y: (CART.ty + 2) * T, box: [CART.tx * T - 4, CART.ty * T - 12, CART.tx * T + 36, (CART.ty + 2) * T + 2], draw: function (g, ox, oy, t, calm) { cartDraw(g, ox, oy, t, calm); } });
+    items.push({ kind: 'prop', y: (WATER.ty + 2) * T, box: [WATER.x - 2, WATER.y - 12, WATER.x + 34, (WATER.ty + 2) * T + 2], draw: function (g, ox, oy) { g.drawImage(prop('water'), WATER.x - ox - 1, WATER.y - oy - 10); } });
     items.push({ kind: 'prop', y: STAGE.y, box: [STAGE.x - 2, STAGE.y - 32, STAGE.x + STAGE.w + 2, STAGE.front + 2], draw: function (g, ox, oy, t, calm) { stageDraw(g, ox, oy, t, calm); } });
     items.push({ kind: 'ride', y: (FOUNTAIN.ty1 + 1) * T, box: [FOUNTAIN.cx - 62, FOUNTAIN.cy - 52, FOUNTAIN.cx + 62, FOUNTAIN.cy + 40], draw: function (g, ox, oy, t, calm) { fountainDraw(g, ox, oy, t, calm); } });
     items.push({kind:'prop', y: 49*T, box:[578,707,633,783], draw(g,ox,oy,t){
@@ -1401,7 +1428,7 @@ var ParkWorld = (function () {
   return {
     T: T, W: W, H: H, INK: INK, CANDY: CANDY, COLOR_KEYS: COLOR_KEYS, ANIMALS: ANIMALS,
     ZONES: ZONES, SPOTS: SPOTS, SPOT: SPOT, SIGNS: SIGNS, BOOTH: BOOTH, BOARD: BOARD, FOUNTAIN: FOUNTAIN, GATE: GATE, SPAWN: SPAWN, PLAZA: PLAZA,
-    STAGE: STAGE, CART: CART, BENCHES: BENCHES, tileAt: tileAt, TILE: TILE,
+    STAGE: STAGE, CART: CART, WATER: WATER, BENCHES: BENCHES, tileAt: tileAt, TILE: TILE,
     // npc.js가 같은 붓으로 그리도록 내보낸다
     art: { canvas: canvas, rect: rect, dot: dot, ellipse: ellipse, ring: ring, line: line, tri: tri, outline: outline, flip: flip, rng: rng },
     border: border, nature: nature, clouds: clouds, blocked: blocked, ground: ground, scene: scene, snapshot: snapshot, miniMap: miniMap,

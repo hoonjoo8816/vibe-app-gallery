@@ -111,6 +111,12 @@
   // 놀이공원 NPC(방문객·꼬마 탐험대·띵봇·무대·풍선 아저씨). npc.js가 없어도 놀이공원은 그대로 돈다.
   const NPC = S.npc = window.ParkNPC ? window.ParkNPC.create({ apps: () => S.apps, bySpot: () => S.bySpot }) : null;
   S.balloon = '';
+  // 미니게임(games.js): 물총싸움·딱지치기. 판정은 실시간 방이 하고, 여기서는 보여 주기만 한다.
+  const G = window.ParkGames || null;
+  S.games = null;            // 방이 알려 준 미니게임 켬/끔(null: 아직 모름·옛 서버)
+  S.gun = { on: false, ammo: 0, hp: 3, last: 0, fillAt: 0 };
+  S.ko = { ko: 0, dz: 0, sh: 0 };   // 내 기절·혼란·보호가 끝나는 때(performance.now)
+  S.shots = []; S.drips = new Map(); S.crowns = new Map();
 
   function loadMe() {
     const m = store.get('vg:me', null);
@@ -221,7 +227,8 @@
     S.reserved = new Set([...reserved].filter((id) => !S.bySpot[id]));
     S.things = W.SPOTS.map((s) => ({ kind: 'stall', spot: s, fx: s.fx, fy: s.fy, box: [s.x, s.y - 22, s.x + 48, s.y + 48] }))
       .concat([{ kind: 'booth', fx: W.BOOTH.fx, fy: W.BOOTH.fy, box: [W.BOOTH.x, W.BOOTH.y - 22, W.BOOTH.x + 48, W.BOOTH.y + 48] },
-        { kind: 'board', fx: W.BOARD.fx, fy: W.BOARD.fy, box: [W.BOARD.tx * T, W.BOARD.ty * T, W.BOARD.tx * T + 32, W.BOARD.ty * T + 32] }])
+        { kind: 'board', fx: W.BOARD.fx, fy: W.BOARD.fy, box: [W.BOARD.tx * T, W.BOARD.ty * T, W.BOARD.tx * T + 32, W.BOARD.ty * T + 32] }]
+        .concat(G ? [{ kind: 'water', fx: W.WATER.fx, fy: W.WATER.fy, box: [W.WATER.x - 2, W.WATER.y - 12, W.WATER.x + 34, W.WATER.y + 34] }] : []))
       .concat(W.SIGNS.map((sg) => ({ kind: 'sign', sign: sg, fx: sg.fx, fy: sg.fy, box: [sg.tx * T - 4, sg.ty * T - 14, sg.tx * T + 18, sg.ty * T + 16] })));
     drawMiniBase();
     fillFind();
@@ -235,8 +242,20 @@
         g.fillStyle = 'rgba(43,33,64,0.25)';
         g.fillRect(x - ox - 5, y - oy - 1, 10, 2); g.fillRect(x - ox - 4, y - oy, 8, 1);
         const step = who.moving ? [1, 0, 2, 0][Math.floor(who.walk / 7) % 4] : 0;
-        W.drawAvatar(g, x - ox, y - oy, who.av, who.col, who.dir || 0, step);
+        const now = performance.now(), gx = x - ox, gy = y - oy, calm = reduce.matches, knocked = G && who.ko > now;
+        if (G && who.g && who.dir === 3) G.gun(g, gx, gy, 3);
+        W.drawAvatar(g, gx, gy, who.av, who.col, who.dir || 0, knocked ? 0 : step);
         if (who.balloon && NPC) window.ParkNPC.drawBalloon(g, x - ox, y - oy, who.balloon, S.t, reduce.matches, who.dir === 1);
+        if (G) {
+          if (who.g && who.dir !== 3) G.gun(g, gx, gy, who.dir || 0);
+          const dr = S.drips.get(who.id);
+          if (dr && now >= dr) G.drip(g, gx, gy, now - dr, calm);
+          if (knocked) G.ko(g, gx, gy, S.t, calm);
+          else if (who.dz > now) G.dizzy(g, gx, gy, S.t, calm);
+          else if (who.sh > now) G.shield(g, gx, gy, S.t, calm);
+          if (who.g) G.hp(g, gx, gy, knocked ? 0 : who.hp > 0 ? who.hp : G.RULE.hp);
+          if ((S.crowns.get(who.id) || 0) > now) G.crown(g, gx, gy - (who.g ? 7 : 0), S.t, calm);
+        }
       }
     };
   }
@@ -259,7 +278,7 @@
       if (b[2] >= ox && b[0] <= ox + bw && b[3] >= oy && b[1] <= oy + bh) vis.push(it);
     }
     S.peers.forEach((p) => vis.push(playerItem(p)));
-    vis.push(playerItem(Object.assign({}, S.me, S.p, { balloon: S.balloon })));
+    vis.push(playerItem(Object.assign({}, S.me, S.p, { balloon: S.balloon, id: S.myId || 'me', g: S.gun.on, hp: S.gun.hp, ko: S.ko.ko, dz: S.ko.dz, sh: S.ko.sh })));
     vis.sort((a, b) => a.y - b.y);
     for (const it of vis) {
       const fade=it.kind==='over' && Math.abs(S.p.x-W.SPAWN.x)<60 && S.p.y>709 && S.p.y<774;
@@ -268,6 +287,7 @@
       if (fade) bg.globalAlpha=1;
     }
     W.nature(bg,ox,oy,t,calm);
+    if (G && S.shots.length) { const ns = performance.now(); S.shots = S.shots.filter((s) => G.shot(bg, ox, oy, s, ns, calm)); }
     // 가까운 가판대 표시: 통통 튀는 화살표
     const n = S.near;
     if (n) {
@@ -442,15 +462,15 @@
     // 친구들과 나: 이름표, 말풍선, 표정
     const now = performance.now();
     const people = [];
-    S.peers.forEach((p) => people.push({ id: p.id, nick: p.nick, x: p.rx, y: p.ry, st: p.st, tch: p.tch, me: false }));
-    people.push({ id: S.myId || 'me', nick: S.me.nick, x: S.p.x, y: S.p.y, st: S.appOpen ? 1 : 0, tch: S.teacher, me: true });
+    S.peers.forEach((p) => people.push({ id: p.id, nick: p.nick, x: p.rx, y: p.ry, st: p.st, tch: p.tch, me: false, g: p.g }));
+    people.push({ id: S.myId || 'me', nick: S.me.nick, x: S.p.x, y: S.p.y, st: S.appOpen ? 1 : 0, tch: S.teacher, me: true, g: S.gun.on });
     people.sort((a,b)=>Number(b.me)-Number(a.me) || Number(b.tch)-Number(a.tch)).forEach((p) => {
       if (!onScreen(p.x, p.y)) return;
       const x = sx(p.x);
       if (p.me) reserve(x-9*S.Z,sy(p.y-22),18*S.Z,21*S.Z,true);
-      plate(x, sy(p.y + 2), p.nick, { size: SZ.name(), icon: p.tch ? 'star' : p.st ? 'game' : '', bg: p.me ? '#ffcf33' : p.tch ? '#ffc4d7' : '#ffffff', bold: p.me || p.tch, important: p.me });
+      plate(x, sy(p.y + 2), p.nick, { size: SZ.name(), icon: p.tch ? 'star' : p.st === 2 ? 'ddakji' : p.st ? 'game' : p.g ? 'watergun' : '', bg: p.me ? '#ffcf33' : p.tch ? '#ffc4d7' : '#ffffff', bold: p.me || p.tch, important: p.me });
       const b = S.bubbles.get(p.id);
-      let top = sy(p.y - 24);
+      let top = sy(p.y - (p.g ? 33 : 24));
       if (b && b.until > now && !S.chatHidden) top = bubble(x, top, b.text, { lines: 3 }).y - dp(2);
       const e = S.emos.get(p.id), name = e && e.until > now ? PI.ofEmoji(e.e) : '';
       if (name) {
@@ -471,6 +491,7 @@
       vg.font = font(SZ.sign(), true); vg.fillStyle = W.INK; vg.textBaseline = 'middle';
       vg.fillText('접수처', sx(W.BOOTH.x + 24), sy(W.BOOTH.y + 40.5));
     }
+    if (G && onScreen(W.WATER.x, W.WATER.y)) plate(sx(W.WATER.x + 16), sy(W.WATER.y - 12), S.games === false ? '물총 대여소 · 쉬는 중' : '물총 대여소', { icon: 'watergun', bg: '#c9efff', bold: true, up: true });
     if (onScreen(W.BOARD.tx*T,W.BOARD.ty*T)) {
       const a = S.apps.length ? S.apps[(reduce.matches ? 0 : Math.floor(S.t/5)) % S.apps.length] : null;
       const title = a ? a.spot+' · '+a.title : !S.list ? '놀이공원 안내판' : S.list.upload===false ? '지금은 관람 시간이에요' : '첫 가판대를 세워 보세요';
@@ -552,8 +573,11 @@
   }
 
   function step(dt) {
-    const k = S.keys;
+    const k = S.keys, nowP = performance.now();
     let vx = (k.has('right') ? 1 : 0) - (k.has('left') ? 1 : 0), vy = (k.has('down') ? 1 : 0) - (k.has('up') ? 1 : 0);
+    // 물총에 세 번 맞으면: 기절 중에는 못 걷고, 혼란 중에는 방향이 반대다
+    if (S.ko.ko > nowP) { vx = 0; vy = 0; S.path = []; S.after = null; }
+    else if (S.ko.dz > nowP) { vx = -vx; vy = -vy; S.path = []; S.after = null; }
     if (vx || vy) { S.path = []; S.after = null; }
     else if (S.path.length) {
       const w = S.path[0], dx = w.x - S.p.x, dy = w.y - S.p.y, d = Math.hypot(dx, dy);
@@ -582,6 +606,15 @@
       const d = dx * dx + dy * dy * 2;
       if (d < bd) { bd = d; best = th; }
     }
+    // 가까운 친구: 딱지치기 도전(NPC보다 먼저)
+    if (!best && G && S.myId && S.games) {
+      S.peers.forEach((p) => {
+        const dx = Math.abs(p.rx - S.p.x), dy = Math.abs(p.ry - S.p.y);
+        if (dx > 22 || dy > 15) return;
+        const d = dx * dx + dy * dy * 2;
+        if (d < bd) { bd = d; best = peerThing(p); }
+      });
+    }
     if (!best && NPC) {
       for (const th of NPC.things()) {
         const dx = Math.abs(th.fx - S.p.x), dy = Math.abs(th.fy - S.p.y);
@@ -591,6 +624,19 @@
       }
     }
     if (best !== S.near) { S.near = best; showPrompt(); }
+    // 물총을 든 채 분수 옆에 서면 물을 채운다(방이 위치를 확인한다)
+    if (G && S.gun.on && S.gun.ammo < G.RULE.ammo && nowP - S.gun.fillAt > 900 && G.nearFountain(S.p.x, S.p.y)) { S.gun.fillAt = nowP; live.game({ t: 'fill' }); }
+  }
+  function peerThing(p) {
+    const th = p.thing || (p.thing = { kind: 'peer', peer: p, fx: 0, fy: 0, box: [0, 0, 0, 0] });
+    th.fx = p.rx; th.fy = p.ry; th.box = [p.rx - 9, p.ry - 30, p.rx + 9, p.ry + 2];
+    return th;
+  }
+  function peerAt(pt) {
+    if (!G || !S.myId || !S.games) return null;
+    let hit = null;
+    S.peers.forEach((p) => { if (pt.x >= p.rx - 9 && pt.x <= p.rx + 9 && pt.y >= p.ry - 24 && pt.y <= p.ry + 2 && (!hit || p.ry > hit.ry)) hit = p; });
+    return hit;
   }
 
   function peersStep(dt) {
@@ -618,6 +664,14 @@
     } else if (n.kind === 'booth') { text = '가판대 접수처'; icon = 'tent'; }
     else if (n.kind === 'board') { text = '안내판 읽기'; icon = 'board'; }
     else if (n.kind === 'npc' || n.kind === 'stage') { const pr = NPC.prompt(n); text = pr.text; icon = pr.icon; }
+    else if (n.kind === 'water') {
+      text = !S.myId ? '물총 대여소 · 친구들과 연결되면 열려요' : S.games === false ? '물총 대여소 · 지금은 쉬는 중' : S.games == null ? '물총 대여소 · 준비 중' : S.gun.on ? '물총 돌려주기' : '물총 받기';
+      icon = 'watergun';
+    } else if (n.kind === 'peer') {
+      const p = n.peer;
+      text = p.st === 2 ? p.nick + ' 님은 딱지치기 중' : p.st ? p.nick + ' 님은 앱 구경 중' : p.nick + ' 님과 딱지치기';
+      icon = 'ddakji';
+    }
     else { text = n.sign.zone.name + ' 표지판'; icon = n.sign.zone.icon; }
     rich($('#promptText'), icon, text);
     box.hidden = false;
@@ -650,6 +704,14 @@
       if (r.bot) openBot();
       if (r.balloon) { S.balloon = r.balloon; toast('풍선을 받았어요! 들고 다니며 구경해요', 'balloon'); }
       if (r.cheer && !reduce.matches) S.emos.set(S.myId || 'me', { e: '💖', until: performance.now() + 1800 });
+    } else if (th.kind === 'water') {
+      if (!S.myId) toast('친구들과 연결되면 물총을 받을 수 있어요.', 'watergun');
+      else if (S.games !== true) toast(S.games === false ? '선생님이 미니게임을 쉬게 했어요.' : '물총 대여소가 아직 준비 중이에요.', 'watergun');
+      else live.game({ t: 'gun', on: S.gun.on ? 0 : 1 });
+    } else if (th.kind === 'peer') {
+      const p = th.peer;
+      if (p.st) toast(p.nick + ' 님은 지금 ' + (p.st === 2 ? '딱지치기 중' : '앱 구경 중') + '이에요.', 'ddakji');
+      else live.game({ t: 'dj_ask', id: p.id });
     } else if (th.kind === 'sign') {
       const z = th.sign.zone, used = W.SPOTS.filter((s) => s.zone === z.id && S.bySpot[s.id]).length;
       toast(z.id + ' ' + z.name + ' · 가판대 ' + C.PER_ZONE + '자리 중 ' + used + '곳에 친구들이 있어요', z.icon);
@@ -954,6 +1016,132 @@
     window.visualViewport.addEventListener('scroll',adjust);
   }
 
+  /* ───────── 미니게임: 물총 칸·쏘기·딱지 (games.js) ───────── */
+
+  const HINT0 = $('#hint').innerHTML;
+  const HINT_GUN = '물총 쏘기 <kbd>Space</kbd> · 살펴보기 <kbd>E</kbd> · 이동 <kbd>←↑↓→</kbd>/<kbd>WASD</kbd> · 물 채우기: 분수 옆에 서기 · 그만하기: 「내려놓기」';
+  function gunUi() {
+    const on = !!(G && S.gun.on);
+    $('#gunHud').hidden = !on;
+    $('#shootBtn').hidden = !on;
+    if (on) {
+      const n = Math.max(0, S.gun.ammo), max = G.RULE.ammo, box = $('#gunAmmo');
+      if (box.childElementCount !== max) box.replaceChildren(...Array.from({ length: max }, () => el('i')));
+      Array.from(box.children).forEach((d, i) => d.classList.toggle('empty', i >= n));
+      box.setAttribute('aria-label', '남은 물 ' + n + '발 / ' + max + '발');
+      $('#gunHud').classList.toggle('dry', n === 0);
+    }
+    const h = $('#hint'), want = on ? HINT_GUN : HINT0;
+    if (h.innerHTML !== want) { h.innerHTML = want; if (on) hintAgain(); }
+    if (S.near && S.near.kind === 'water') showPrompt();
+  }
+  function gamesUi() {
+    $('#gamesRow').hidden = S.games == null;
+    $('#gamesLbl').textContent = S.games === false ? '미니게임 다시 열기' : '미니게임 멈추기';
+    $('#gamesBtn').classList.toggle('yellow', S.games === false);
+  }
+  function shoot() {
+    if (!G || !S.gun.on || !S.myId) return;
+    const now = performance.now();
+    if (S.ko.ko > now || now - S.gun.last < G.RULE.shotGap) return;
+    if (S.gun.ammo <= 0) { toast('물이 없어요. 분수 옆에 서면 물이 차요.', 'drop'); return; }
+    S.gun.last = now; S.gun.ammo--;
+    gunUi();
+    const sh = { x: Math.round(S.p.x), y: Math.round(S.p.y), d: S.p.dir, len: G.RULE.range, hit: '', at: now, mine: true };
+    S.shots.push(sh);
+    live.game({ t: 'shoot', d: sh.d, x: sh.x, y: sh.y });
+  }
+  $('#shootBtn').addEventListener('click', shoot);
+  $('#gunDrop').addEventListener('click', () => { live.game({ t: 'gun', on: 0 }); view.focus({ preventScroll: true }); });
+  // 딱지 도전 알림(모달이 아니라서 걷는 중에도 뜬다)
+  let askTimer = 0, askFrom = '';
+  function askShow(m) {
+    if (DJ && DJ.active()) { live.game({ t: 'dj_no', id: m.from }); return; }
+    askFrom = m.from;
+    $('#djAskText').textContent = m.nick + ' 님이 딱지치기를 하자고 해요!';
+    $('#djAsk').hidden = false;
+    clearTimeout(askTimer);
+    askTimer = setTimeout(askHide, Math.max(1000, (m.ttl || 15000) - 500));
+  }
+  function askHide() { clearTimeout(askTimer); $('#djAsk').hidden = true; askFrom = ''; }
+  $('#djAskYes').addEventListener('click', () => { if (askFrom) live.game({ t: 'dj_yes', id: askFrom }); askHide(); view.focus({ preventScroll: true }); });
+  $('#djAskNo').addEventListener('click', () => { if (askFrom) live.game({ t: 'dj_no', id: askFrom }); askHide(); view.focus({ preventScroll: true }); });
+  const DJ = G ? G.createDdakji({ dlg: $('#djDlg'), view: $('#djView'), say: $('#djSay'), gauge: $('#djGauge'), zone: $('#djZone'), needle: $('#djNeedle'),
+    time: $('#djTime'), left: $('#djLeft'), me: $('#djMe'), op: $('#djOp'), hit: $('#djHit'), again: $('#djAgain'), close: $('#djClose') },
+  { send: (t, o) => live.game(Object.assign({ t }, o)), calm: () => reduce.matches, colors: (c) => W.CANDY[c] || W.CANDY.blue }) : null;
+  window.ParkDJ = DJ;   // 시험·확인용
+  $('#botDj').hidden = !DJ;
+  $('#botDj').addEventListener('click', () => { $('#botDlg').close(); if (DJ) DJ.practice({ id: S.myId || 'me', nick: S.me.nick, col: S.me.col }); });
+  function djStart(m) {
+    askHide();
+    $$('dialog[open]').forEach((d) => { if (d.id !== 'djDlg') d.close(); });
+    const opId = m.a === S.myId ? m.b : m.a, op = S.peers.get(opId), mineA = m.a === S.myId;
+    S.keys.clear();
+    DJ.start(m, { id: S.myId, nick: S.me.nick, col: S.me.col },
+      { id: opId, nick: op ? op.nick : mineA ? m.bn : m.an, col: op ? op.col : mineA ? m.bc : m.ac });
+  }
+  function gameMsg(m, now) {
+    if (!G) return;
+    if (m.t === 'gun') {
+      if (m.id === S.myId) {
+        const was = S.gun.on;
+        S.gun.on = !!m.on; S.gun.hp = m.hp || G.RULE.hp;
+        if (S.gun.on && !was) toast(coarse.matches ? '물총을 받았어요! 「쏘기」로 물총 든 친구에게 쏴요.' : '물총을 받았어요! Space로 물총 든 친구에게 쏴요.', 'watergun');
+        if (!S.gun.on && was) toast('물총을 돌려줬어요.', 'watergun');
+        gunUi();
+      } else { const p = S.peers.get(m.id); if (p) { p.g = m.on ? 1 : 0; p.hp = m.hp || G.RULE.hp; } }
+    } else if (m.t === 'ammo') {
+      const was = S.gun.ammo;
+      S.gun.ammo = m.n;
+      if (m.full && was < G.RULE.ammo) toast('분수에서 물을 가득 채웠어요.', 'drop');
+      gunUi();
+    } else if (m.t === 'fx') {
+      for (const e of m.e || []) {
+        if (e[0] === 's') {
+          const [, id, d, x, y, len, hit, hp] = e;
+          if (id === S.myId) {
+            const mine = S.shots.find((s) => s.mine && !s.ok);
+            if (mine) { mine.ok = true; mine.len = len; mine.hit = hit; } else S.shots.push({ x, y, d, len, hit, at: now });
+          } else if (onScreen(x, y, 120)) S.shots.push({ x, y, d, len, hit, at: now });
+          if (hit) {
+            S.drips.set(hit, now + 150);
+            if (hit === S.myId) S.gun.hp = hp; else { const q = S.peers.get(hit); if (q) q.hp = hp; }
+          }
+        } else if (e[0] === 'k') {
+          const [, id, ko, dz, sh, by] = e;
+          const until = { ko: now + ko, dz: now + ko + dz, sh: now + ko + dz + sh };
+          if (id === S.myId) {
+            S.ko = until; S.keys.clear(); S.path = []; S.after = null; S.gun.hp = G.RULE.hp;
+            const who = S.peers.get(by);
+            toast((who ? who.nick + ' 님의 물총에' : '물총에') + ' 흠뻑 젖었어요! 잠깐 어질어질…', 'dizzy');
+          } else {
+            const p = S.peers.get(id);
+            if (p) { Object.assign(p, until); p.hp = G.RULE.hp; }
+            if (by === S.myId && p) toast(p.nick + ' 님이 흠뻑 젖었어요!', 'watergun');
+          }
+        }
+      }
+      if (S.shots.length > 80) S.shots.splice(0, S.shots.length - 80);
+    } else if (m.t === 'games') {
+      S.games = !!m.on;
+      if (!m.on) {
+        S.gun.on = false;
+        S.peers.forEach((p) => { p.g = 0; });
+        askHide();
+        toast('선생님이 미니게임을 쉬게 했어요. 물총은 대여소로 돌아갔어요.', 'watergun');
+      } else toast('미니게임이 다시 열렸어요!', 'watergun');
+      gunUi(); gamesUi(); showPrompt();
+    } else if (m.t === 'dj_ask') askShow(m);
+    else if (m.t === 'dj_wait') toast(m.nick + ' 님에게 딱지치기를 청했어요. 대답을 기다려요…', 'ddakji');
+    else if (m.t === 'dj_no') toast(m.nick + ' 님은 다음에 하재요.', 'ddakji');
+    else if (m.t === 'dj_start') djStart(m);
+    else if (m.t === 'dj_res') DJ.result(m);
+    else if (m.t === 'dj_end') {
+      if (m.a === S.myId || m.b === S.myId) DJ.end(m);
+      if (m.win) S.crowns.set(m.win, now + (m.crown || 4000));
+    }
+  }
+
   /* ───────── 실시간 방 ───────── */
 
   const live = S.live = (function () {
@@ -1004,6 +1192,8 @@
       ws.onclose = (e) => {
         clearInterval(pinger);
         ws = null; S.myId = null; S.peers.clear();
+        S.gun.on = false; S.games = null; gunUi(); askHide(); gamesUi();
+        if (DJ && DJ.live()) $('#djDlg').close();
         chatUi(false);
         teacherUi(false);
         if (e.code === 4001) off = true;
@@ -1036,6 +1226,9 @@
         (m.peers || []).forEach(addPeer);
         S.bubbles.delete('me'); S.emos.delete('me');
         S.teacher = false;
+        S.games = m.games === true ? true : m.games === false ? false : null;
+        S.gun.on = false; S.gun.ammo = 0; S.gun.hp = 3; S.ko = { ko: 0, dz: 0, sh: 0 };
+        gunUi(); askHide(); gamesUi();
         sheetChat = m.chat !== false;
         setPause(m.pause);
         chatApply(false, '지금은 대화를 쉬고 있어요.', 0, true);
@@ -1046,7 +1239,7 @@
       else if (m.t === 'left') { const p = S.peers.get(m.id); S.peers.delete(m.id); count(); if (p) logLine('', p.nick + ' 님이 나갔어요', 'note'); tpRender(); }
       else if (m.t === 'mvs') { for (const r of m.p || []) { const p = S.peers.get(r[0]); if (p) { p.x = r[1]; p.y = r[2]; p.dir = r[3]; p.m = r[4]; p.at = now; } } }
       else if (m.t === 'mv') { const p = S.peers.get(m.id); if (p) { p.x = m.x; p.y = m.y; p.dir = m.d; p.m = m.m; p.at = now; } }
-      else if (m.t === 'st') { const p = S.peers.get(m.id); if (p) p.st = m.s; }
+      else if (m.t === 'st') { const p = S.peers.get(m.id); if (p) { p.st = m.s; if (S.near && S.near.peer === p) showPrompt(); } }
       else if (m.t === 'me') {
         const p = S.peers.get(m.p.id);
         if (p) {
@@ -1067,6 +1260,7 @@
       else if (m.t === 'tstate') { setPause(m.pause); S.tMuted = m.muted || []; tpState(); tpRender(); }
       else if (m.t === 'ann') showAnn(m.nick, m.text);
       else if (m.t === 'gather') gather(m.nick);
+      else gameMsg(m, now);
     }
     function chatSet(on) {
       sheetChat = on !== false;
@@ -1100,7 +1294,8 @@
         teacherUi(true);
         setPause(m.pause);
         S.tMuted = m.muted || [];
-        tpState(); tpRender();
+        if (typeof m.games === 'boolean') S.games = m.games;
+        tpState(); tpRender(); gamesUi();
         chatApply(false);
         try { sessionStorage.setItem(TEACH_KEY, S.teachTry || teachCode()); } catch (e) { /* 저장 안 됨 */ }
         S.teachTry = '';
@@ -1193,6 +1388,7 @@
     $('#gatherBtn').addEventListener('click', () => send({ t: 'gather' }));
     $('#pauseBtn').addEventListener('click', () => send({ t: 'pause', min: pauseUntil > Date.now() ? 0 : Number($('#pauseMin').value) || 10 }));
     $('#unteachBtn').addEventListener('click', () => send({ t: 'unteach' }));
+    $('#gamesBtn').addEventListener('click', () => send({ t: 'games', on: S.games === false ? 1 : 0 }));
     function tpFold(fold) {
       $('#tpBody').hidden = fold;
       $('#tpFold').textContent = fold ? '펴기' : '접기';
@@ -1214,10 +1410,14 @@
       } else if (S.myId) chatSet(r.chat);
     }
     function addPeer(p) {
-      S.peers.set(p.id, { id: p.id, nick: p.nick, av: p.av, col: p.col, x: p.x, y: p.y, rx: p.x, ry: p.y, dir: p.d, st: p.st || 0, tch: p.tch ? 1 : 0, m: 0, at: 0, walk: 0, moving: false });
+      const n = performance.now();
+      S.peers.set(p.id, { id: p.id, nick: p.nick, av: p.av, col: p.col, x: p.x, y: p.y, rx: p.x, ry: p.y, dir: p.d, st: p.st || 0, tch: p.tch ? 1 : 0, m: 0, at: 0, walk: 0, moving: false,
+        g: p.g ? 1 : 0, hp: p.hp || 3, ko: p.ko ? n + p.ko : 0, dz: p.dz ? n + p.dz : 0, sh: p.sh ? n + p.sh : 0 });
     }
     function tick(now) {
       if (!S.myId) return;
+      // 방은 50ms보다 잦은 위치를 버린다. 순간 이동(모으기 등) 직후의 위치가 버려지지 않게 간격을 지킨다.
+      if (now - lastSent < 70) return;
       const moving = S.p.moving;
       if (S.force || (moving && now - lastSent > 160) || (!moving && sentMoving)) {
         if (send({ t: 'mv', x: Math.round(S.p.x), y: Math.round(S.p.y), d: S.p.dir, m: moving ? 1 : 0 })) { lastSent = now; sentMoving = moving; S.force = false; }
@@ -1237,6 +1437,7 @@
     return {
       start, tick, settings,
       say: (text) => send({ t: 'say', text }),
+      game: (o) => send(o),
       emo: (e) => send({ t: 'emo', e }),
       status: (s) => send({ t: 'st', s }),
       me: () => { if (!send({ t: 'me', nick: S.me.nick, av: S.me.av, col: S.me.col })) return; },
@@ -1350,6 +1551,7 @@
     if (dir) { if (flight) finishFlight(); S.keys.add(dir); e.preventDefault(); return; }
     if (e.key === 'Shift') { S.run = true; return; }
     if (e.code === 'KeyM') { if (!e.repeat) musicToggle(); return; }
+    if (e.code === 'Space' && S.gun.on) { e.preventDefault(); shoot(); return; }
     if (e.code === 'KeyE' || e.code === 'Space') { e.preventDefault(); if (!e.repeat) interact(); return; }
     if (e.key === 'Enter') {
       e.preventDefault();
@@ -1392,6 +1594,14 @@
       return;
     }
     const p = worldAt(e);
+    const nowC = performance.now();
+    if (S.ko.ko > nowC || S.ko.dz > nowC) { toast('어질어질… 잠깐만 기다려요.', 'dizzy'); return; }
+    const peer = peerAt(p);
+    if (peer) {
+      const pt = peerThing(peer);
+      if (Math.hypot(peer.rx - S.p.x, peer.ry - S.p.y) < 34) interact(pt); else goAndOpen(pt);
+      return;
+    }
     const th = thingAt(p);
     if (th) {
       if (th === S.near) interact(th);
@@ -1400,9 +1610,9 @@
   });
   view.addEventListener('pointermove', (e) => {
     if (e.pointerType !== 'mouse') return;
-    const th = thingAt(worldAt(e));
+    const at = worldAt(e), th = thingAt(at);
     S.hover = th;
-    view.style.cursor = th || overBoard(e) ? 'pointer' : 'default';
+    view.style.cursor = th || overBoard(e) || peerAt(at) ? 'pointer' : 'default';
   });
   view.addEventListener('pointerleave', () => { S.hover = null; });
 

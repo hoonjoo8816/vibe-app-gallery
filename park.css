@@ -542,3 +542,51 @@ body.keyboard #chat.open .say { flex: none; }
   .tools { gap: 4px; }
   .tools .pbtn { width: 36px; min-height: 38px; }
 }
+
+/* ───────── 미니게임 ───────── */
+.gun-hud {
+  position: fixed; left: 50%; bottom: calc(96px + var(--safe-b)); transform: translateX(-50%); z-index: 4;
+  display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 10px;
+  background: rgba(233, 248, 255, .96); border: 3px solid var(--ink); border-radius: 999px; box-shadow: 0 3px 0 var(--ink);
+}
+.gun-hud[hidden] { display: none; }
+.gun-hud > .pi { width: 24px; height: 24px; }
+.gun-hud .ammo { display: flex; gap: 2px; }
+.gun-hud .ammo i { width: 8px; height: 11px; border: 2px solid var(--ink); border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; background: #4db8ff; }
+.gun-hud .ammo i.empty { background: #e3dfeb; }
+.gun-hud.dry .ammo i { animation: dry .6s steps(2) infinite; }
+@keyframes dry { 50% { background: #ffd2da; } }
+.shoot {
+  display: none; position: fixed; right: 100px; bottom: calc(22px + var(--safe-b)); z-index: 4;
+  width: 66px; height: 66px; border-radius: 50%; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  font: 700 13px/1.1 var(--pix); color: var(--ink);
+  background: #6fd0ff; border: 3px solid var(--ink); box-shadow: 0 4px 0 var(--ink);
+  touch-action: manipulation;
+}
+.shoot .pi { width: 24px; height: 24px; }
+.shoot:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+body.touch .shoot:not([hidden]) { display: flex; }
+body.touch .gun-hud { top: 92px; bottom: auto; left: 8px; transform: none; }
+.dj-ask {
+  position: fixed; top: 70px; left: 50%; transform: translateX(-50%); z-index: 8;
+  width: min(460px, calc(100vw - 24px));
+  display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 12px;
+  background: #ffe0ea; border: 3px solid var(--ink); border-radius: 12px; box-shadow: 0 4px 0 var(--ink);
+  animation: pop .3s cubic-bezier(.3, 1.5, .5, 1);
+}
+.dj-ask[hidden] { display: none; }
+.dj-ask > .pi { width: 28px; height: 28px; flex: none; }
+.dj-ask p { flex: 1; margin: 0; font: 14px/1.45 var(--pix); word-break: keep-all; }
+.dj .dlg-body { display: flex; flex-direction: column; gap: 8px; }
+.dj-vs { margin: 0; text-align: center; font: 15px var(--pix); }
+.dj-vs span { margin: 0 6px; color: var(--pink-d); font-weight: 700; }
+.dj-view { display: block; width: 100%; max-width: 480px; margin: 0 auto; aspect-ratio: 320 / 170; image-rendering: pixelated; border: 3px solid var(--ink); border-radius: 8px; }
+.dj-say { margin: 0; min-height: 1.6em; text-align: center; font: 15px/1.6 var(--pix); }
+.dj-gauge { position: relative; height: 22px; background: linear-gradient(90deg, #ffd2da, #fff0a6 50%, #ffd2da); border: 3px solid var(--ink); border-radius: 8px; overflow: hidden; }
+.dj-gauge .zone { position: absolute; top: 0; bottom: 0; background: #2fd6a6; border-left: 2px solid var(--ink); border-right: 2px solid var(--ink); }
+.dj-gauge .needle { position: absolute; top: -2px; bottom: -2px; width: 6px; margin-left: -3px; background: var(--ink); }
+.dj-gauge.wait { opacity: .55; }
+.dj-meta { display: flex; align-items: center; gap: 10px; font: 12px var(--pix); }
+.dj-time { flex: 1; height: 6px; background: #eee8f4; border-radius: 3px; overflow: hidden; }
+.dj-time > span { display: block; height: 100%; width: 100%; background: #9a6bff; }
+.dj-rule { margin: 0; font: 12px/1.5 var(--pix); color: #6a5f80; }
