@@ -334,8 +334,8 @@ var GalleryChecks = (function () {
 
   // 새 창으로 여는 가판대: 학생이 웹 호스팅에 올린 앱 주소. 자동 점검을 못 하므로 늘 선생님이 확인한 뒤 공개된다.
   // Apps Script에는 URL 객체가 없어서 글자 모양으로 확인한다. 받는 곳은 학생들이 쓰는 웹 호스팅의 하위 주소뿐이다.
-  var OPEN_HOSTS = ['github.io', 'netlify.app', 'vercel.app', 'pages.dev', 'run.app', 'web.app', 'firebaseapp.com', 'replit.app', 'lovable.app'];
-  var OPEN_NAMES = 'GitHub Pages, Netlify, Vercel, Cloudflare Pages, Google Cloud Run, Firebase, Replit, Lovable';
+  var OPEN_HOSTS = ['github.io', 'netlify.app', 'vercel.app', 'pages.dev', 'workers.dev', 'run.app', 'web.app', 'firebaseapp.com', 'replit.app', 'lovable.app'];
+  var OPEN_NAMES = 'GitHub Pages, Netlify, Vercel, Cloudflare Pages·Workers, Google Cloud Run, Firebase, Replit, Lovable';
   function checkLink(input) {
     var s = String(input == null ? '' : input).trim();
     if (!s) return { ok: false, why: '링크를 넣어 주세요.' };
