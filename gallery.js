@@ -556,53 +556,15 @@
       let h = '';
       try { h = new URL(/^[a-z][a-z0-9+.-]*:/i.test(input.trim()) ? input.trim() : 'https://' + input.trim()).hostname.toLowerCase(); } catch (e) { h = ''; }
       if (AI_HOSTS.some((re) => re.test(h))) return 'AI 대화의 공유 링크로는 가판대를 세울 수 없어요. AI 화면에서 코드를 복사해 「코드를 붙여 넣을래요」에 넣거나, .html 파일로 저장해 올려 주세요.';
+      if (h === 'docs.google.com') return '구글 문서·시트·슬라이드는 앱이 아니에요. AI가 만든 HTML 파일을 구글 드라이브에 올려 공유한 링크를 넣거나, 파일을 「파일 고르기」로 올려 주세요.';
       if (/(^|\.)github\.com$/.test(h) || h === 'raw.githubusercontent.com') return 'github.com 주소는 코드 화면이에요. 저장소의 Settings → Pages에서 만든 주소(아이디.github.io/저장소)를 넣거나, 코드를 복사해 「코드를 붙여 넣을래요」에 넣어 주세요.';
       return why;
     }
     // 앞서 고른 링크가 있으면 내려놓는다(틀린 주소를 넣었는데 예전 링크로 올라가지 않게)
     function dropLink() { if (S.link) { S.link = ''; renderCheck(); drawCard(); validate(); } }
     function linkBad(why) { dropLink(); $('#fileName').textContent = why; $('#linkUrl').setAttribute('aria-invalid', 'true'); }
-    // 구글 드라이브 링크인지: 파일 번호(id)나 안내 글을 돌려준다. 드라이브가 아니면 null
-    function driveId(input) {
-      const t = String(input || '').trim();
-      let u;
-      try { u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(t) ? t : 'https://' + t); } catch (e) { return null; }
-      const h = u.hostname.toLowerCase();
-      if (h !== 'drive.google.com' && h !== 'drive.usercontent.google.com' && h !== 'docs.google.com') return null;
-      if (/^\/(document|spreadsheets|presentation|forms)\//.test(u.pathname)) return { why: '구글 문서·시트·슬라이드는 앱이 아니에요. AI가 만든 HTML 파일을 드라이브에 올려 공유한 링크를 넣어 주세요.' };
-      if (/\/folders\/|\/folderview/.test(u.pathname)) return { why: '폴더 말고 HTML 파일 하나의 링크를 넣어 주세요. 드라이브에서 파일을 오른쪽 클릭 → 공유 → 링크 복사를 해요.' };
-      const m = /\/file\/(?:u\/\d+\/)?d\/([A-Za-z0-9_-]+)/.exec(u.pathname);
-      const id = m ? m[1] : u.searchParams.get('id') || '';
-      if (!/^[A-Za-z0-9_-]{10,200}$/.test(id)) return { why: '구글 드라이브 파일 링크가 아니에요. 드라이브에서 파일을 오른쪽 클릭 → 공유 → 링크 복사로 받은 주소를 넣어 주세요.' };
-      return { id: id };
-    }
-    // 구글 드라이브에 공유한 HTML 파일: 읽기 보관소(Worker)가 대신 내려받고, 그 뒤는 파일 올리기와 똑같다
-    async function fromDrive(d) {
-      const btn = $('#useLink');
-      if (btn.disabled) return;
-      if (d.why) { linkBad(d.why); return; }
-      if (!READ) { linkBad('지금은 구글 드라이브 링크를 가져올 수 없어요. 드라이브에서 파일을 내려받아 「파일 고르기」로 올려 주세요.'); return; }
-      btn.disabled = true;
-      const token = ++S.token;
-      $('#linkUrl').removeAttribute('aria-invalid');
-      $('#fileName').textContent = '구글 드라이브에서 파일을 내려받고 있어요…';
-      let r = null;
-      const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 20000);
-      try {
-        const res = await fetch(READ + (READ.indexOf('?') >= 0 ? '&' : '?') + 'a=drive&id=' + encodeURIComponent(d.id), { credentials: 'omit', cache: 'no-store', signal: ctl.signal });
-        try { r = await res.json(); } catch (e) { r = null; }
-        if (!r) r = { ok: false, why: '구글 드라이브에서 가져오지 못했어요. 잠시 뒤 다시 해 보세요.' };
-      } catch (e) {
-        r = { ok: false, why: e && e.name === 'AbortError' ? '구글 드라이브가 너무 늦게 답해요. 잠시 뒤 다시 해 보세요.' : '가져오는 길이 막혀 있어요. 드라이브에서 파일을 내려받아 「파일 고르기」로 올려 주세요.' };
-      } finally { clearTimeout(timer); btn.disabled = false; }
-      if (token !== S.token) return;
-      if (!r.ok || typeof r.text !== 'string') { linkBad(r.why || '구글 드라이브에서 가져오지 못했어요.'); return; }
-      loadHtml(r.text, '구글 드라이브 ' + (r.name || '파일'));
-    }
     function fromLink() {
       const v = $('#linkUrl').value;
-      const d = driveId(v);
-      if (d) { fromDrive(d); return; }
       const lk = C.checkLink(v);
       if (!lk.ok) { linkBad(linkWhy(v, lk.why)); return; }
       S.token++;
@@ -647,6 +609,7 @@
         out.append(el('div', { class: 'check hold' },
           el('strong', { text: '새 창으로 여는 가판대예요. 선생님이 열어 보고 확인한 뒤 가판대가 서요.' }),
           el('p', { text: '놀이공원의 자동 점검을 거치지 않아요. 올리기 전에 앱 화면에 실명·학번·연락처·얼굴 사진이 없는지 직접 확인해 주세요.' }),
+          /^https:\/\/drive\.google\.com\//.test(S.link) ? el('p', { class: 'drive-note', text: '구글 드라이브 링크는 드라이브의 파일 화면이 새 창으로 열려요. 공유를 「링크가 있는 모든 사용자」로 해 두어야 친구들이 열 수 있어요. 놀이공원 안에서 앱이 바로 움직이게 하려면 파일을 내려받아 「파일 고르기」로 올려요.' }) : null,
           el('a', { class: 'btn ghost small', href: S.link, target: '_blank', rel: 'noopener noreferrer', text: '내 앱 새 창에서 확인하기 ↗' })));
         return;
       }
@@ -844,7 +807,7 @@
       form.hidden = false;
       const edit = S.mode === 'edit';
       $('#fileStep').textContent = edit ? '새 앱 파일 (바꿀 때만)' : '앱 파일';
-      $('#fileHint').textContent = edit ? '새 파일·코드·링크를 넣지 않으면 앱 내용은 그대로예요. 받은 스티커는 그대로 남아요.' : 'AI가 만들어 준 HTML 파일을 고르거나 코드를 붙여 넣거나 구글 드라이브 링크를 넣으면 바로 점검하고 미리 보여 줘요. GitHub 같은 사이트에 올린 앱도 링크로 올릴 수 있어요.';
+      $('#fileHint').textContent = edit ? '새 파일·코드·링크를 넣지 않으면 앱 내용은 그대로예요. 받은 스티커는 그대로 남아요.' : 'AI가 만들어 준 HTML 파일을 고르거나 코드를 붙여 넣으면 바로 점검하고 미리 보여 줘요. 구글 드라이브나 GitHub 같은 곳에 올린 앱은 링크로 올릴 수 있어요.';
       sendBtn.textContent = edit ? '고친 내용 올리기' : '가판대 세우기';
       $('#deleteBox').hidden = !edit;
       pickers(); drawCard(); validate();
