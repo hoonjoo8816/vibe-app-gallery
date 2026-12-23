@@ -562,7 +562,11 @@
     function fromLink() {
       const v = $('#linkUrl').value;
       const lk = C.checkLink(v);
-      if (!lk.ok) { $('#fileName').textContent = linkWhy(v, lk.why); $('#linkUrl').setAttribute('aria-invalid', 'true'); return; }
+      if (!lk.ok) {
+        // 앞서 고른 링크가 있으면 내려놓는다(틀린 주소를 넣었는데 예전 링크로 올라가지 않게)
+        if (S.link) { S.link = ''; renderCheck(); drawCard(); validate(); }
+        $('#fileName').textContent = linkWhy(v, lk.why); $('#linkUrl').setAttribute('aria-invalid', 'true'); return;
+      }
       S.token++;
       S.html = ''; S.thumb = ''; S.check = null; S.link = lk.url;
       $('#linkUrl').removeAttribute('aria-invalid');
