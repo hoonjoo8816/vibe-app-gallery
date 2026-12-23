@@ -543,23 +543,26 @@
     $('#usePaste').addEventListener('click', () => {
       const t = $('#paste').value;
       if (!t.trim()) { $('#fileName').textContent = '붙여 넣은 코드가 없어요.'; return; }
-      linkNote(''); openOffer('');
       loadHtml(t, '붙여 넣은 코드');
     });
     async function takeFile(f) {
       if (!/\.html?$/i.test(f.name)) { $('#fileName').textContent = '.html 파일을 골라 주세요. (지금 고른 파일: ' + f.name + ')'; return; }
-      linkNote(''); openOffer('');
       loadHtml(await readHtmlFile(f), f.name);
     }
-    // 링크로 가져오기(link.js): GitHub은 바로, 다른 사이트는 읽기 보관소가 대신 받아 온다
-    const LINK = window.GalleryLink ? window.GalleryLink.create({ fetch: (u, o) => fetch(u, o), read: READ }) : null;
-    $('#linkBox').hidden = !LINK;
-    function linkNote(text) { $('#linkNote').textContent = text; $('#linkNote').hidden = !text; }
-    // 새 창으로 여는 가판대를 권한다(가져올 수 없는 큰 앱·다른 호스팅). 빈 글자면 숨긴다.
-    function openOffer(text) { $('#linkOpenWhy').textContent = text; $('#linkOpen').hidden = !text; }
-    function useOpen() {
-      const lk = C.checkLink($('#linkUrl').value);
-      if (!lk.ok) { openOffer(''); $('#fileName').textContent = lk.why; $('#linkUrl').setAttribute('aria-invalid', 'true'); return; }
+    // 링크로 올리기: 링크는 모두 「새 창으로 여는 가판대」다(가져오지 않음). 자동 점검을 못 하므로 선생님이 확인한 뒤 공개된다.
+    const AI_HOSTS = [/(^|\.)chatgpt\.com$/, /(^|\.)openai\.com$/, /^gemini\.google\.com$/, /^g\.co$/, /^aistudio\.google\.com$/,
+      /(^|\.)claude\.ai$/, /(^|\.)claude\.site$/, /^copilot\.microsoft\.com$/, /(^|\.)perplexity\.ai$/, /(^|\.)wrtn\.ai$/];
+    function linkWhy(input, why) {
+      let h = '';
+      try { h = new URL(/^[a-z][a-z0-9+.-]*:/i.test(input.trim()) ? input.trim() : 'https://' + input.trim()).hostname.toLowerCase(); } catch (e) { h = ''; }
+      if (AI_HOSTS.some((re) => re.test(h))) return 'AI 대화의 공유 링크로는 가판대를 세울 수 없어요. AI 화면에서 코드를 복사해 「코드를 붙여 넣을래요」에 넣거나, .html 파일로 저장해 올려 주세요.';
+      if (/(^|\.)github\.com$/.test(h) || h === 'raw.githubusercontent.com') return 'github.com 주소는 코드 화면이에요. 저장소의 Settings → Pages에서 만든 주소(아이디.github.io/저장소)를 넣거나, 코드를 복사해 「코드를 붙여 넣을래요」에 넣어 주세요.';
+      return why;
+    }
+    function fromLink() {
+      const v = $('#linkUrl').value;
+      const lk = C.checkLink(v);
+      if (!lk.ok) { $('#fileName').textContent = linkWhy(v, lk.why); $('#linkUrl').setAttribute('aria-invalid', 'true'); return; }
       S.token++;
       S.html = ''; S.thumb = ''; S.check = null; S.link = lk.url;
       $('#linkUrl').removeAttribute('aria-invalid');
@@ -567,43 +570,8 @@
       $('#thumbNote').textContent = '';
       $('#previewWrap').hidden = true;
       $('#preview').replaceChildren();
-      openOffer(''); linkNote('');
       renderCheck(); drawCard(); validate();
       $('#checkOut').scrollIntoView({ block: 'nearest' });
-    }
-    $('#useOpen').addEventListener('click', useOpen);
-    async function fromLink() {
-      const btn = $('#useLink');
-      if (!LINK || btn.disabled) return;
-      btn.disabled = true;
-      const token = ++S.token;
-      linkNote(''); openOffer('');
-      $('#fileName').textContent = '링크에서 앱을 가져오고 있어요…';
-      let r;
-      try { r = await LINK.load($('#linkUrl').value); } catch (e) { r = { ok: false, why: '가져오다가 문제가 생겼어요. 잠시 뒤 다시 해 보세요.' }; }
-      btn.disabled = false;
-      if (token !== S.token) return;
-      const open = C.checkLink($('#linkUrl').value);
-      if (!r.ok) {
-        // 파일이 없거나 잠긴 사이트는 새 창으로 열어도 안 되므로 권하지 않는다
-        if (open.ok && r.code !== 'missing' && r.code !== 'locked') {
-          $('#fileName').textContent = '';
-          $('#linkUrl').removeAttribute('aria-invalid');
-          openOffer(GalleryLink.normalize($('#linkUrl').value).ok
-            ? '이 앱은 한 파일로 가져올 수 없어요. ' + r.why + ' 대신 새 창으로 여는 가판대로 세울 수 있어요.'
-            : '이 사이트에 올린 앱은 코드를 가져올 수 없어요. 대신 새 창으로 여는 가판대로 세울 수 있어요.');
-          return;
-        }
-        $('#fileName').textContent = r.why; $('#linkUrl').setAttribute('aria-invalid', 'true'); return;
-      }
-      $('#linkUrl').removeAttribute('aria-invalid');
-      loadHtml(r.html, '링크 ' + r.name);
-      const parts = [];
-      if (r.files) parts.push('같은 사이트의 CSS·JS 파일 ' + r.files + '개를 함께 묶었어요.');
-      if (r.missed.length) parts.push('가져오지 못한 파일: ' + r.missed.slice(0, 4).join(', ') + (r.missed.length > 4 ? ' 외 ' + (r.missed.length - 4) + '개' : '') + '.');
-      if (r.remote) parts.push('그림·소리 같은 파일은 원래 사이트에서 불러와요. 원래 사이트를 지우면 그 부분이 안 보여요.');
-      linkNote(parts.join(' '));
-      if (open.ok) openOffer('미리보기에서 앱이 제대로 움직이지 않으면 새 창으로 여는 가판대로 세울 수 있어요.');
     }
     $('#useLink').addEventListener('click', fromLink);
     $('#linkUrl').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); fromLink(); } });
@@ -834,7 +802,7 @@
       form.hidden = false;
       const edit = S.mode === 'edit';
       $('#fileStep').textContent = edit ? '새 앱 파일 (바꿀 때만)' : '앱 파일';
-      $('#fileHint').textContent = edit ? '새 파일·코드·링크를 넣지 않으면 앱 내용은 그대로예요. 받은 스티커는 그대로 남아요.' : 'AI가 만들어 준 HTML 파일을 고르거나, 코드를 붙여 넣거나, GitHub 같은 사이트에 올린 앱 링크를 넣어요. 바로 점검하고 미리 보여 줘요.';
+      $('#fileHint').textContent = edit ? '새 파일·코드·링크를 넣지 않으면 앱 내용은 그대로예요. 받은 스티커는 그대로 남아요.' : 'AI가 만들어 준 HTML 파일을 고르거나 코드를 붙여 넣으면 바로 점검하고 미리 보여 줘요. GitHub 같은 사이트에 올린 앱은 링크로 올릴 수 있어요.';
       sendBtn.textContent = edit ? '고친 내용 올리기' : '가판대 세우기';
       $('#deleteBox').hidden = !edit;
       pickers(); drawCard(); validate();
@@ -846,7 +814,7 @@
       ALL_FIELDS.forEach((k) => { $('#' + k).value = ''; $('#' + k).removeAttribute('aria-invalid'); });
       S.touched = {};
       $('#paste').value = '';
-      $('#linkUrl').value = ''; $('#linkUrl').removeAttribute('aria-invalid'); $('#linkNote').textContent = ''; $('#linkNote').hidden = true; openOffer('');
+      $('#linkUrl').value = ''; $('#linkUrl').removeAttribute('aria-invalid');
       $('#agree').checked = false;
       $('#fileName').textContent = '';
       $('#thumbNote').textContent = '';

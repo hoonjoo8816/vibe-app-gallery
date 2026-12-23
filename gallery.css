@@ -318,13 +318,7 @@ main.wrap { position: relative; z-index: 2; }
 .link-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; }
 .link-row input { flex: 1 1 260px; font: 15px/1.4 var(--mono); }
 .link-row .btn { flex: 0 0 auto; }
-.link-note { margin: 6px 0 0; }
-.link-note[hidden] { display: none; }
-/* 새 창으로 여는 가판대: 가져올 수 없는 큰 앱·다른 호스팅 */
-.link-open { margin: 10px 0 0; padding: 14px 16px; border-radius: 16px; background: var(--amber-l); color: var(--amber); }
-.link-open[hidden] { display: none; }
-.link-open-why { margin: 0 0 10px; font-weight: 750; }
-.link-open .hint { margin: 10px 0 0; color: inherit; }
+/* 새 창으로 여는 가판대(링크로 올린 앱) */
 .check .btn { margin-top: 10px; }
 .open-card { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 24px; text-align: center; background: linear-gradient(180deg, #f3f7ff, #fff 60%); }
 .open-card h3 { margin: 0; font-size: 22px; color: var(--ink); }
