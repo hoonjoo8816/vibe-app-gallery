@@ -22,7 +22,7 @@
 | `upload.html` | 내 가판대 세우기·고치기 |
 | `gallery.js`, `gallery.css` | 앱 보기·가판대 세우기의 동작과 디자인 |
 | `checks.js` | 올리기 전 자동 점검과 대화 거르기 규칙(서버와 같은 규칙) |
-| `link.js` | 가판대 세우기의 「링크로 가져오기」: GitHub·Netlify·Vercel·Cloudflare Pages 주소에서 앱을 가져와 같은 사이트의 CSS·JS를 한 파일로 묶어요. 점검은 파일 올리기와 같아요 |
+| `link.js` | 가판대 세우기의 「링크로 가져오기」: GitHub·Netlify·Vercel·Cloudflare Pages 주소에서 앱을 가져와 같은 사이트의 CSS·JS를 한 파일로 묶어요. 점검은 파일 올리기와 같아요. 가져올 수 없는 큰 앱이나 Cloud Run 같은 호스팅은 「새 창으로 여는 가판대」(주소만 저장, 선생님 확인 뒤 공개, 「앱 써 보기」가 새 창으로 열림)로 세워요 |
 | `config.js` | 놀이공원 서버와 실시간 방 주소 |
 
 픽셀 글꼴은 [Galmuri](https://github.com/quiple/galmuri)(SIL OFL)를 씁니다.

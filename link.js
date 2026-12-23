@@ -16,7 +16,8 @@
   var TIP_AI = 'AI 대화의 공유 링크에서는 앱 코드를 가져올 수 없어요. AI 화면에서 코드를 복사해 「코드를 붙여 넣을래요」에 넣거나, .html 파일로 저장해 올려 주세요.';
   var TIP_HOST = '이 주소에서는 가져올 수 없어요. GitHub(github.io·github.com), Netlify, Vercel, Cloudflare Pages 주소만 돼요. 다른 곳에 올렸다면 .html 파일로 저장해 올려 주세요.';
 
-  function no(why) { return { ok: false, why: why }; }
+  // code: 'missing'(파일 없음)·'locked'(잠긴 사이트)는 새 창으로 열어도 안 되는 경우다(올리기 화면이 새 창 가판대를 권하지 않는다)
+  function no(why, code) { return code ? { ok: false, why: why, code: code } : { ok: false, why: why }; }
   function hostIn(list, h) {
     h = String(h || '').toLowerCase();
     return list.some(function (p) { return p.indexOf('*.') === 0 ? (h.length > p.length - 1 && h.slice(-(p.length - 1)) === p.slice(1)) : h === p; });
@@ -133,7 +134,7 @@
         var j = null;
         try { j = await res.json(); } catch (e) { j = null; }
         if (j && j.ok && typeof j.text === 'string') return { ok: true, url: j.url || url, text: j.text };
-        return no(j && j.why ? j.why : '사이트에서 가져오지 못했어요. 잠시 뒤 다시 해 보세요.');
+        return no(j && j.why ? j.why : '사이트에서 가져오지 못했어요. 잠시 뒤 다시 해 보세요.', res.status === 404 ? 'missing' : res.status === 401 || res.status === 403 ? 'locked' : '');
       } catch (e) {
         return no(e && e.name === 'AbortError' ? '사이트가 너무 늦게 답해요. 잠시 뒤 다시 해 보세요.' : '가져오는 길이 막혀 있어요. .html 파일로 저장해 올려 주세요.');
       } finally { if (timer) clearTimeout(timer); }
@@ -147,7 +148,7 @@
         var timer = ctl ? setTimeout(function () { ctl.abort(); }, WAIT) : 0;
         try {
           var res = await fx(url, { credentials: 'omit', cache: 'no-store', redirect: 'follow', signal: ctl ? ctl.signal : undefined });
-          if (res.status === 404) return no('그 주소에 파일이 없어요. 주소를 다시 확인해 주세요.');
+          if (res.status === 404) return no('그 주소에 파일이 없어요. 주소를 다시 확인해 주세요.', 'missing');
           if (res.ok) {
             var text = await res.text();
             if (bytes(text) > MAX) return no('파일이 2MB보다 커요.');
@@ -167,7 +168,7 @@
       if (!n.ok) return n;
       var page = await get(n.url);
       if (!page.ok) {
-        if (n.from === 'repo' && /파일이 없어요/.test(page.why)) return no('저장소 맨 위에 index.html이 없어요. github.com에서 앱 HTML 파일을 연 뒤 그 주소를 넣어 주세요.');
+        if (n.from === 'repo' && page.code === 'missing') return no('저장소 맨 위에 index.html이 없어요. github.com에서 앱 HTML 파일을 연 뒤 그 주소를 넣어 주세요.', 'missing');
         return page;
       }
       var html = page.text, base = page.url;

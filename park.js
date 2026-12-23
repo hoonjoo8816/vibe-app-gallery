@@ -765,9 +765,17 @@
       $('#sCounts').hidden = false;
       prefetchApp(app);
       const run = $('#sRun');
-      run.hidden = false;
-      run.onclick = () => { d.close(); runApp(app); };
-      $('#sNew').hidden = false;
+      // 새 창으로 여는 가판대: 친구 사이트를 새 탭으로 열고, 놀이공원에는 설명·스티커 창을 띄워 둔다
+      const open = app.link ? C.checkLink(app.link) : null;
+      run.hidden = !!(open && !open.ok);
+      run.textContent = open ? '▶ 앱 써 보기 (새 창) ↗' : '▶ 앱 써 보기';
+      run.onclick = () => {
+        d.close();
+        if (open && open.ok) window.open(open.url, '_blank', 'noopener,noreferrer');
+        runApp(app, !!open);
+      };
+      $('#sOpenNote').hidden = !open;
+      $('#sNew').hidden = !!open;
       $('#sNew').href = 'app.html?id=' + encodeURIComponent(app.id) + '&v=' + (app.ver || 0);
       $('#sBuild').hidden = true;
       thumb.hidden = !app.thumb;
@@ -791,6 +799,7 @@
       $('#sCounts').hidden = true;
       $('#sRun').hidden = true;
       $('#sNew').hidden = true;
+      $('#sOpenNote').hidden = true;
       thumb.hidden = true;
       const build = $('#sBuild');
       build.hidden = held || !API || (S.list && S.list.upload === false);
@@ -813,12 +822,12 @@
     take(id) { return pre && pre.id === id && Date.now() - pre.at < PRE_MS ? pre.p : null; }
   };
 
-  function runApp(app) {
+  function runApp(app, opened) {
     prefetchApp(app);
     const d = $('#appDlg'), f = $('#appFrame');
     rich($('#appTitle'), appIcon(app), app.title + ' · ' + app.nick);
     f.title = app.title + ' (학생 앱)';
-    f.src = 'app.html?id=' + encodeURIComponent(app.id) + '&v=' + (app.ver || 0) + '&embed=1';
+    f.src = 'app.html?id=' + encodeURIComponent(app.id) + '&v=' + (app.ver || 0) + '&embed=1' + (opened ? '&opened=1' : '');
     S.appOpen = true;
     if (Music) Music.hold('app', true);
     live.status(1);

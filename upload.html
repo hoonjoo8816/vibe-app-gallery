@@ -74,10 +74,15 @@
     </details>
     <details class="paste" id="linkBox">
       <summary>GitHub 같은 사이트에 올린 앱 링크로 가져올래요</summary>
-      <p class="hint small" id="linkHelp">GitHub Pages(<code>아이디.github.io</code>), github.com의 HTML 파일 주소, Netlify·Vercel·Cloudflare Pages 주소를 넣어요. 앱 코드(같은 사이트의 CSS·JS 파일 포함)를 가져와 파일과 똑같이 점검해요. 나중에 사이트를 고치면 「내 앱 고치기」에서 링크를 다시 넣어요.</p>
+      <p class="hint small" id="linkHelp">GitHub Pages(<code>아이디.github.io</code>), github.com의 HTML 파일 주소, Netlify·Vercel·Cloudflare Pages 주소는 앱 코드(같은 사이트의 CSS·JS 파일 포함)를 가져와 파일과 똑같이 점검해요. 나중에 사이트를 고치면 「내 앱 고치기」에서 링크를 다시 넣어요. 그림·소리가 많은 큰 앱이나 Google Cloud Run(AI 스튜디오)·Firebase·Replit·Lovable에 올린 앱은 「새 창으로 여는 가판대」로 세울 수 있어요.</p>
       <div class="link-row">
         <input type="url" id="linkUrl" inputmode="url" autocomplete="off" spellcheck="false" aria-describedby="linkHelp" placeholder="https://아이디.github.io/내앱/">
         <button type="button" class="btn ghost" id="useLink">이 링크에서 가져오기</button>
+      </div>
+      <div class="link-open" id="linkOpen" hidden>
+        <p class="link-open-why" id="linkOpenWhy"></p>
+        <button type="button" class="btn" id="useOpen"><i class="pi pi-go" aria-hidden="true"></i> 새 창으로 여는 가판대로 세우기</button>
+        <p class="hint small">놀이공원에서 「앱 써 보기」를 누르면 이 주소가 새 창으로 열려요. 자동 점검을 할 수 없어서 <b>선생님이 열어 보고 확인한 뒤</b> 가판대가 서요. 앱 첫 화면 그림 대신 간판 그림이 보여요.</p>
       </div>
     </details>
     <p class="file-name" id="fileName" role="status"></p>

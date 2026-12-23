@@ -320,6 +320,17 @@ main.wrap { position: relative; z-index: 2; }
 .link-row .btn { flex: 0 0 auto; }
 .link-note { margin: 6px 0 0; }
 .link-note[hidden] { display: none; }
+/* 새 창으로 여는 가판대: 가져올 수 없는 큰 앱·다른 호스팅 */
+.link-open { margin: 10px 0 0; padding: 14px 16px; border-radius: 16px; background: var(--amber-l); color: var(--amber); }
+.link-open[hidden] { display: none; }
+.link-open-why { margin: 0 0 10px; font-weight: 750; }
+.link-open .hint { margin: 10px 0 0; color: inherit; }
+.check .btn { margin-top: 10px; }
+.open-card { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 24px; text-align: center; background: linear-gradient(180deg, #f3f7ff, #fff 60%); }
+.open-card h3 { margin: 0; font-size: 22px; color: var(--ink); }
+.open-card p { margin: 0; max-width: 32em; color: var(--ink-2); font-weight: 600; }
+.open-card .open-ico { display: grid; place-items: center; width: 72px; height: 72px; border-radius: 20px; background: var(--yellow); font-size: 40px; box-shadow: 0 0 0 3px var(--ink), 0 5px 0 var(--ink); }
+.open-card .host { font: 14px/1.4 var(--mono); color: var(--soft); overflow-wrap: anywhere; }
 
 .check { margin: 12px 0 0; padding: 14px 16px; border-radius: 16px; }
 .check strong { display: block; margin-bottom: 4px; }

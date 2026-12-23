@@ -332,13 +332,33 @@ var GalleryChecks = (function () {
     return validNick(s) && !badWord(s, extraWords, true) ? s : '';
   }
 
+  // 새 창으로 여는 가판대: 학생이 웹 호스팅에 올린 앱 주소. 자동 점검을 못 하므로 늘 선생님이 확인한 뒤 공개된다.
+  // Apps Script에는 URL 객체가 없어서 글자 모양으로 확인한다. 받는 곳은 학생들이 쓰는 웹 호스팅의 하위 주소뿐이다.
+  var OPEN_HOSTS = ['github.io', 'netlify.app', 'vercel.app', 'pages.dev', 'run.app', 'web.app', 'firebaseapp.com', 'replit.app', 'lovable.app'];
+  var OPEN_NAMES = 'GitHub Pages, Netlify, Vercel, Cloudflare Pages, Google Cloud Run, Firebase, Replit, Lovable';
+  function checkLink(input) {
+    var s = String(input == null ? '' : input).trim();
+    if (!s) return { ok: false, why: '링크를 넣어 주세요.' };
+    if (s.length > 300) return { ok: false, why: '링크가 너무 길어요. 300자 안의 주소를 넣어 주세요.' };
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(s)) s = 'https://' + s.replace(/^\/+/, '');
+    var m = /^https?:\/\/([^\/?#]*)([^#]*)(#.*)?$/i.exec(s);
+    if (!m) return { ok: false, why: 'https://로 시작하는 웹 주소를 넣어 주세요.' };
+    var host = m[1].toLowerCase(), rest = m[2] || '/', hash = m[3] || '';
+    if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(host)) return { ok: false, why: '주소 모양이 올바르지 않아요. 주소창의 주소를 그대로 복사해 넣어 주세요.' };
+    var known = OPEN_HOSTS.some(function (h) { return host.length > h.length + 1 && host.slice(-(h.length + 1)) === '.' + h; });
+    if (!known) return { ok: false, why: '새 창으로 여는 가판대는 ' + OPEN_NAMES + ' 주소만 받아요.' };
+    if (rest.charAt(0) !== '/') rest = '/' + rest;
+    if (/[\s"'<>\\`{}|^]/.test(rest + hash) || CTRL.test(rest + hash)) return { ok: false, why: '주소에 쓸 수 없는 글자가 있어요. 주소창의 주소를 그대로 복사해 넣어 주세요.' };
+    return { ok: true, url: 'https://' + host + rest + hash, host: host };
+  }
+
   function validThumb(s) {
     return typeof s === 'string' && s.length <= LIMIT.thumb && /^data:image\/jpeg;base64,[A-Za-z0-9+\/]+=*$/.test(s);
   }
 
   return {
     LIMIT: LIMIT, KINDS: KINDS, REASONS: REASONS, EMOJIS: EMOJIS, COLORS: COLORS, ZONES: ZONES, PER_ZONE: PER_ZONE, SPOTS: SPOTS, STALL_TYPES: STALL_TYPES, AVATARS: AVATARS,
-    checkHtml: checkHtml, checkFields: checkFields, validNick: validNick, validThumb: validThumb, validSpot: validSpot, validAvatar: validAvatar,
+    checkHtml: checkHtml, checkFields: checkFields, checkLink: checkLink, OPEN_HOSTS: OPEN_HOSTS, validNick: validNick, validThumb: validThumb, validSpot: validSpot, validAvatar: validAvatar,
     cleanLine: cleanLine, cleanText: cleanText, cleanChat: cleanChat, cleanNick: cleanNick, utf8Bytes: utf8Bytes, badWord: badWord
   };
 })();

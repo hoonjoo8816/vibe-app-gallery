@@ -483,6 +483,9 @@ body.teaching #miniBox { display: none; }
 #stallDlg .shout { background: #fff5ba; }
 #stallDlg .thumb { max-height: 32dvh; width: 100%; }
 #stallDlg .thumb img { object-fit: contain; min-height: 0; }
+#stallDlg .open-note { margin: 10px 0 0; padding: 8px 12px; border: 2px solid var(--ink); background: #e9f6ff; color: #23325e; font-size: 15px; line-height: 1.45; }
+#stallDlg .open-note[hidden] { display: none; }
+#stallDlg .open-note .pi { vertical-align: -2px; }
 #sRun, #meGo { background: #a73669; color: white; }
 #sRun { flex-grow: 1; }
 #sRun:hover, #meGo:hover { background: #8c2955; }

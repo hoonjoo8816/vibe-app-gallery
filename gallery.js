@@ -261,6 +261,18 @@
 
   /* ───────── 앱 보기 (app.html) ───────── */
 
+  // 새 창으로 여는 가판대: 친구 사이트를 이 주소 안에 띄우지 않고 새 창(새 탭)으로 연다
+  function openCard(lk, opened) {
+    if (!lk.ok) return el('div', { class: 'empty' }, el('p', { text: '앱 주소가 올바르지 않아요. 선생님께 알려 주세요.' }));
+    return el('div', { class: 'open-card' },
+      el('span', { class: 'open-ico', 'aria-hidden': 'true' }, PI.el('go')),
+      el('h3', { text: opened ? '새 창에서 앱을 열었어요' : '이 앱은 만든 친구의 사이트에서 열려요' }),
+      el('p', { text: opened ? '다 써 봤으면 이 창으로 돌아와 응원 스티커를 붙여 주세요.' : '단추를 누르면 새 창(새 탭)으로 열려요. 다 써 보고 돌아와 응원 스티커를 붙여 주세요.' }),
+      el('a', { class: 'btn big', href: lk.url, target: '_blank', rel: 'noopener noreferrer', text: opened ? '앱 다시 열기 ↗' : '앱 열기 ↗' }),
+      el('p', { class: 'host', text: lk.host }),
+      el('p', { class: 'hint small', text: '놀이공원 밖의 사이트예요. 이름·연락처 같은 개인정보는 넣지 말아요.' }));
+  }
+
   async function appPage() {
     const q = new URLSearchParams(location.search);
     const id = (q.get('id') || '').toLowerCase();
@@ -325,10 +337,12 @@
       set(!narrow());
       btn.addEventListener('click', () => set(btn.getAttribute('aria-expanded') !== 'true'));
     })();
-    frame.replaceChildren(appFrame(res.html, { id: a.id, persist: true, title: a.title + ' (학생 앱)', onFull: () => { cheerMsg.textContent = '이 기기의 저장 공간이 가득 차서 앱의 기록을 남기지 못했어요.'; } }));
+    const open = a.link ? C.checkLink(a.link) : null;
+    if (open) frame.replaceChildren(openCard(open, q.get('opened') === '1'));
+    else frame.replaceChildren(appFrame(res.html, { id: a.id, persist: true, title: a.title + ' (학생 앱)', onFull: () => { cheerMsg.textContent = '이 기기의 저장 공간이 가득 차서 앱의 기록을 남기지 못했어요.'; } }));
 
     const full = $('#full');
-    if (!(document.fullscreenEnabled || document.webkitFullscreenEnabled)) full.hidden = true;
+    if (open || !(document.fullscreenEnabled || document.webkitFullscreenEnabled)) full.hidden = true;
     full.addEventListener('click', () => {
       const box = $('#frame');
       (box.requestFullscreen || box.webkitRequestFullscreen).call(box);
@@ -483,7 +497,7 @@
       return;
     }
     const W = window.ParkWorld;
-    const S = { mode: 'new', stallType: 'arcade', shapesReady: false, html: '', thumb: '', check: null, cls: '', code: '', target: null, busy: false, token: 0, emoji: C.EMOJIS[0], color: 'blue', touched: {},
+    const S = { mode: 'new', stallType: 'arcade', shapesReady: false, html: '', link: '', thumb: '', check: null, cls: '', code: '', target: null, busy: false, token: 0, emoji: C.EMOJIS[0], color: 'blue', touched: {},
       avatar: Math.floor(Math.random() * C.AVATARS), spot: '', want: (new URLSearchParams(location.search).get('spot') || '').toUpperCase(), apps: [], taken: new Set(), mapReady: false };
     const form = $('#appForm'), sendBtn = $('#send'), sendMsg = $('#sendMsg');
 
@@ -529,30 +543,59 @@
     $('#usePaste').addEventListener('click', () => {
       const t = $('#paste').value;
       if (!t.trim()) { $('#fileName').textContent = '붙여 넣은 코드가 없어요.'; return; }
-      linkNote('');
+      linkNote(''); openOffer('');
       loadHtml(t, '붙여 넣은 코드');
     });
     async function takeFile(f) {
       if (!/\.html?$/i.test(f.name)) { $('#fileName').textContent = '.html 파일을 골라 주세요. (지금 고른 파일: ' + f.name + ')'; return; }
-      linkNote('');
+      linkNote(''); openOffer('');
       loadHtml(await readHtmlFile(f), f.name);
     }
     // 링크로 가져오기(link.js): GitHub은 바로, 다른 사이트는 읽기 보관소가 대신 받아 온다
     const LINK = window.GalleryLink ? window.GalleryLink.create({ fetch: (u, o) => fetch(u, o), read: READ }) : null;
     $('#linkBox').hidden = !LINK;
     function linkNote(text) { $('#linkNote').textContent = text; $('#linkNote').hidden = !text; }
+    // 새 창으로 여는 가판대를 권한다(가져올 수 없는 큰 앱·다른 호스팅). 빈 글자면 숨긴다.
+    function openOffer(text) { $('#linkOpenWhy').textContent = text; $('#linkOpen').hidden = !text; }
+    function useOpen() {
+      const lk = C.checkLink($('#linkUrl').value);
+      if (!lk.ok) { openOffer(''); $('#fileName').textContent = lk.why; $('#linkUrl').setAttribute('aria-invalid', 'true'); return; }
+      S.token++;
+      S.html = ''; S.thumb = ''; S.check = null; S.link = lk.url;
+      $('#linkUrl').removeAttribute('aria-invalid');
+      $('#fileName').textContent = '고른 앱: 새 창으로 여는 링크 (' + lk.host + ')';
+      $('#thumbNote').textContent = '';
+      $('#previewWrap').hidden = true;
+      $('#preview').replaceChildren();
+      openOffer(''); linkNote('');
+      renderCheck(); drawCard(); validate();
+      $('#checkOut').scrollIntoView({ block: 'nearest' });
+    }
+    $('#useOpen').addEventListener('click', useOpen);
     async function fromLink() {
       const btn = $('#useLink');
       if (!LINK || btn.disabled) return;
       btn.disabled = true;
       const token = ++S.token;
-      linkNote('');
+      linkNote(''); openOffer('');
       $('#fileName').textContent = '링크에서 앱을 가져오고 있어요…';
       let r;
       try { r = await LINK.load($('#linkUrl').value); } catch (e) { r = { ok: false, why: '가져오다가 문제가 생겼어요. 잠시 뒤 다시 해 보세요.' }; }
       btn.disabled = false;
       if (token !== S.token) return;
-      if (!r.ok) { $('#fileName').textContent = r.why; $('#linkUrl').setAttribute('aria-invalid', 'true'); return; }
+      const open = C.checkLink($('#linkUrl').value);
+      if (!r.ok) {
+        // 파일이 없거나 잠긴 사이트는 새 창으로 열어도 안 되므로 권하지 않는다
+        if (open.ok && r.code !== 'missing' && r.code !== 'locked') {
+          $('#fileName').textContent = '';
+          $('#linkUrl').removeAttribute('aria-invalid');
+          openOffer(GalleryLink.normalize($('#linkUrl').value).ok
+            ? '이 앱은 한 파일로 가져올 수 없어요. ' + r.why + ' 대신 새 창으로 여는 가판대로 세울 수 있어요.'
+            : '이 사이트에 올린 앱은 코드를 가져올 수 없어요. 대신 새 창으로 여는 가판대로 세울 수 있어요.');
+          return;
+        }
+        $('#fileName').textContent = r.why; $('#linkUrl').setAttribute('aria-invalid', 'true'); return;
+      }
       $('#linkUrl').removeAttribute('aria-invalid');
       loadHtml(r.html, '링크 ' + r.name);
       const parts = [];
@@ -560,12 +603,13 @@
       if (r.missed.length) parts.push('가져오지 못한 파일: ' + r.missed.slice(0, 4).join(', ') + (r.missed.length > 4 ? ' 외 ' + (r.missed.length - 4) + '개' : '') + '.');
       if (r.remote) parts.push('그림·소리 같은 파일은 원래 사이트에서 불러와요. 원래 사이트를 지우면 그 부분이 안 보여요.');
       linkNote(parts.join(' '));
+      if (open.ok) openOffer('미리보기에서 앱이 제대로 움직이지 않으면 새 창으로 여는 가판대로 세울 수 있어요.');
     }
     $('#useLink').addEventListener('click', fromLink);
     $('#linkUrl').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); fromLink(); } });
 
     function loadHtml(text, name) {
-      S.html = text;
+      S.html = text; S.link = '';
       S.thumb = '';
       S.check = C.checkHtml(text);
       $('#fileName').textContent = '고른 앱: ' + name + ' (' + Math.ceil(C.utf8Bytes(text) / 1024) + 'KB)';
@@ -589,6 +633,13 @@
     function renderCheck() {
       const out = $('#checkOut');
       out.replaceChildren();
+      if (S.link) {
+        out.append(el('div', { class: 'check hold' },
+          el('strong', { text: '새 창으로 여는 가판대예요. 선생님이 열어 보고 확인한 뒤 가판대가 서요.' }),
+          el('p', { text: '놀이공원의 자동 점검을 거치지 않아요. 올리기 전에 앱 화면에 실명·학번·연락처·얼굴 사진이 없는지 직접 확인해 주세요.' }),
+          el('a', { class: 'btn ghost small', href: S.link, target: '_blank', rel: 'noopener noreferrer', text: '내 앱 새 창에서 확인하기 ↗' })));
+        return;
+      }
       const r = S.check;
       if (!r) return;
       if (r.block.length) {
@@ -752,7 +803,7 @@
     function validate() {
       const errs = C.checkFields(fields()).errors;
       const problems = [];
-      if (S.mode === 'new' && !S.html) problems.push('앱 파일을 골라 주세요.');
+      if (S.mode === 'new' && !S.html && !S.link) problems.push('앱 파일을 골라 주세요.');
       if (S.check && S.html && S.check.block.length) problems.push('점검에서 걸린 곳을 고쳐 주세요.');
       ALL_FIELDS.forEach((k) => {
         const e = errs.find((x) => x.field === k);
@@ -791,11 +842,11 @@
     }
     function resetForm() {
       S.mapReady = false; S.stallType = 'arcade'; S.shapesReady = false; $('#shapeField').hidden = true; mapRequest++;
-      S.html = ''; S.thumb = ''; S.check = null; S.token++; S.target = null;
+      S.html = ''; S.link = ''; S.thumb = ''; S.check = null; S.token++; S.target = null;
       ALL_FIELDS.forEach((k) => { $('#' + k).value = ''; $('#' + k).removeAttribute('aria-invalid'); });
       S.touched = {};
       $('#paste').value = '';
-      $('#linkUrl').value = ''; $('#linkUrl').removeAttribute('aria-invalid'); $('#linkNote').textContent = ''; $('#linkNote').hidden = true;
+      $('#linkUrl').value = ''; $('#linkUrl').removeAttribute('aria-invalid'); $('#linkNote').textContent = ''; $('#linkNote').hidden = true; openOffer('');
       $('#agree').checked = false;
       $('#fileName').textContent = '';
       $('#thumbNote').textContent = '';
@@ -815,7 +866,8 @@
       sendMsg.textContent = S.mode === 'edit' ? '고친 내용을 올리고 있어요…' : '올리고 있어요… 잠시만 기다려 주세요.';
       sendMsg.className = 'msg';
       const body = Object.assign(fields(), { device: device(), agree: true });
-      if (S.html) { body.html = S.html; body.thumb = S.thumb; }
+      if (S.link) body.link = S.link;
+      else if (S.html) { body.html = S.html; body.thumb = S.thumb; }
       let r;
       if (S.mode === 'edit') r = await post(Object.assign(body, { action: 'update', id: S.target.id, editCode: S.target.editCode }));
       else r = await post(Object.assign(body, { action: 'upload', code: S.code }));
@@ -907,6 +959,11 @@
       msg.textContent = '찾았어요: ' + r.app.title + ' · ' + r.note;
       msg.className = 'msg good';
       showForm();
+      if (r.app.link) {
+        $('#fileName').textContent = '지금 앱: 새 창으로 여는 링크 (' + r.app.link + ')';
+        $('#linkUrl').value = r.app.link;
+        $('#linkBox').open = true;
+      }
     });
     $('#deleteBtn').addEventListener('click', () => { $('#deleteConfirm').hidden = false; $('#deleteNo').focus(); });
     $('#deleteNo').addEventListener('click', () => { $('#deleteConfirm').hidden = true; $('#deleteBtn').focus(); });
