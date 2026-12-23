@@ -72,14 +72,13 @@
       <button type="button" class="btn ghost" id="usePaste">이 코드로 점검하기</button>
     </details>
     <details class="paste" id="linkBox">
-      <summary>구글 드라이브나 GitHub 같은 곳에 올린 앱을 링크로 올릴래요</summary>
+      <summary>인터넷에 올린 앱을 링크로 올릴래요</summary>
       <div class="hint small" id="linkHelp">
-        <p><b>웹 사이트</b>: GitHub Pages(<code>아이디.github.io</code>), Netlify, Vercel, Cloudflare Pages·Workers, Google Cloud Run(AI 스튜디오), Firebase, Replit, Lovable에 올린 앱 주소를 넣어요.</p>
-        <p><b>구글 드라이브</b>: 파일의 공유를 「링크가 있는 모든 사용자」로 바꾸고 링크를 넣어요.</p>
-        <p>놀이공원에서 「앱 써 보기」를 누르면 이 주소가 새 창(새 탭)으로 열려요. 자동 점검을 할 수 없어서 <b>선생님이 열어 보고 확인한 뒤</b> 가판대가 서요. 앱 첫 화면 그림 대신 간판 그림이 보여요.</p>
+        <p>GitHub Pages, Apps Script 웹 앱, 구글 드라이브, Netlify·Vercel 같은 곳에 올린 앱의 주소를 넣어요. 친구들이 열 수 있게 공유(공개) 설정을 해 두세요.</p>
+        <p>놀이공원에서 「앱 써 보기」를 누르면 이 주소가 바로 새 창(새 탭)으로 열려요. 자동 점검을 할 수 없어서 <b>선생님이 열어 보고 확인한 뒤</b> 가판대가 서요. 앱 첫 화면 그림 대신 간판 그림이 보여요.</p>
       </div>
       <div class="link-row">
-        <input type="url" id="linkUrl" inputmode="url" autocomplete="off" spellcheck="false" aria-describedby="linkHelp" placeholder="https://drive.google.com/file/d/… 또는 https://아이디.github.io/내앱/">
+        <input type="url" id="linkUrl" inputmode="url" autocomplete="off" spellcheck="false" aria-describedby="linkHelp" placeholder="https://로 시작하는 내 앱 주소" maxlength="500">
         <button type="button" class="btn ghost" id="useLink">이 링크로 세우기</button>
       </div>
     </details>

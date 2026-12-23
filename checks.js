@@ -332,25 +332,23 @@ var GalleryChecks = (function () {
     return validNick(s) && !badWord(s, extraWords, true) ? s : '';
   }
 
-  // 새 창으로 여는 가판대: 학생이 웹 호스팅에 올린 앱 주소. 자동 점검을 못 하므로 늘 선생님이 확인한 뒤 공개된다.
-  // Apps Script에는 URL 객체가 없어서 글자 모양으로 확인한다. 받는 곳은 학생들이 쓰는 웹 호스팅의 하위 주소뿐이다.
-  var OPEN_HOSTS = ['github.io', 'netlify.app', 'vercel.app', 'pages.dev', 'workers.dev', 'run.app', 'web.app', 'firebaseapp.com', 'replit.app', 'lovable.app'];
-  var OPEN_SITES = ['drive.google.com'];   // 하위 주소가 아니라 이 이름 그대로만(구글 드라이브에 공유한 파일)
-  var OPEN_NAMES = '구글 드라이브, GitHub Pages, Netlify, Vercel, Cloudflare Pages·Workers, Google Cloud Run, Firebase, Replit, Lovable';
+  // 새 창으로 여는 가판대: 학생이 인터넷에 올린 앱 주소(어느 사이트든). 자동 점검을 못 하므로 늘 선생님이 열어 보고 공개한다.
+  // Apps Script에는 URL 객체가 없어서 글자 모양으로 확인한다. 웹 주소(http·https)만, 아이디·비밀번호가 붙은 주소와 내 컴퓨터·학교 안 주소는 받지 않는다.
+  var LINK_MAX = 500;
   function checkLink(input) {
     var s = String(input == null ? '' : input).trim();
     if (!s) return { ok: false, why: '링크를 넣어 주세요.' };
-    if (s.length > 300) return { ok: false, why: '링크가 너무 길어요. 300자 안의 주소를 넣어 주세요.' };
+    if (s.length > LINK_MAX) return { ok: false, why: '링크가 너무 길어요. ' + LINK_MAX + '자 안의 주소를 넣어 주세요.' };
     if (!/^[a-z][a-z0-9+.-]*:/i.test(s)) s = 'https://' + s.replace(/^\/+/, '');
-    var m = /^https?:\/\/([^\/?#]*)([^#]*)(#.*)?$/i.exec(s);
+    var m = /^(https?):\/\/([^\/?#]*)([^#]*)(#.*)?$/i.exec(s);
     if (!m) return { ok: false, why: 'https://로 시작하는 웹 주소를 넣어 주세요.' };
-    var host = m[1].toLowerCase(), rest = m[2] || '/', hash = m[3] || '';
-    if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(host)) return { ok: false, why: '주소 모양이 올바르지 않아요. 주소창의 주소를 그대로 복사해 넣어 주세요.' };
-    var known = OPEN_SITES.indexOf(host) >= 0 || OPEN_HOSTS.some(function (h) { return host.length > h.length + 1 && host.slice(-(h.length + 1)) === '.' + h; });
-    if (!known) return { ok: false, why: '새 창으로 여는 가판대는 ' + OPEN_NAMES + ' 주소만 받아요.' };
+    var scheme = m[1].toLowerCase(), hp = /^([^:@]*)(?::(\d{1,5}))?$/.exec(m[2].toLowerCase()), rest = m[3] || '/', hash = m[4] || '';
+    var host = hp ? hp[1] : '', port = hp && hp[2] ? hp[2] : '';
+    if (host === 'localhost' || /^(0|10|127)\.|^169\.254\.|^192\.168\.|^172\.(1[6-9]|2\d|3[01])\.|\.(local|localhost|internal)$/.test(host)) return { ok: false, why: '내 컴퓨터나 학교 안에서만 열리는 주소예요. 인터넷에 올린 앱의 주소를 넣어 주세요.' };
+    if (!hp || !/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(host) || (port && (+port < 1 || +port > 65535))) return { ok: false, why: '주소 모양이 올바르지 않아요. 주소창의 주소를 그대로 복사해 넣어 주세요.' };
     if (rest.charAt(0) !== '/') rest = '/' + rest;
     if (/[\s"'<>\\`{}|^]/.test(rest + hash) || CTRL.test(rest + hash)) return { ok: false, why: '주소에 쓸 수 없는 글자가 있어요. 주소창의 주소를 그대로 복사해 넣어 주세요.' };
-    return { ok: true, url: 'https://' + host + rest + hash, host: host };
+    return { ok: true, url: scheme + '://' + host + (port ? ':' + port : '') + rest + hash, host: host };
   }
 
   function validThumb(s) {
@@ -359,7 +357,7 @@ var GalleryChecks = (function () {
 
   return {
     LIMIT: LIMIT, KINDS: KINDS, REASONS: REASONS, EMOJIS: EMOJIS, COLORS: COLORS, ZONES: ZONES, PER_ZONE: PER_ZONE, SPOTS: SPOTS, STALL_TYPES: STALL_TYPES, AVATARS: AVATARS,
-    checkHtml: checkHtml, checkFields: checkFields, checkLink: checkLink, OPEN_HOSTS: OPEN_HOSTS, OPEN_SITES: OPEN_SITES, validNick: validNick, validThumb: validThumb, validSpot: validSpot, validAvatar: validAvatar,
+    checkHtml: checkHtml, checkFields: checkFields, checkLink: checkLink, LINK_MAX: LINK_MAX, validNick: validNick, validThumb: validThumb, validSpot: validSpot, validAvatar: validAvatar,
     cleanLine: cleanLine, cleanText: cleanText, cleanChat: cleanChat, cleanNick: cleanNick, utf8Bytes: utf8Bytes, badWord: badWord
   };
 })();

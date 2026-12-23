@@ -549,16 +549,16 @@
       if (!/\.html?$/i.test(f.name)) { $('#fileName').textContent = '.html 파일을 골라 주세요. (지금 고른 파일: ' + f.name + ')'; return; }
       loadHtml(await readHtmlFile(f), f.name);
     }
-    // 링크로 올리기: 링크는 모두 「새 창으로 여는 가판대」다(가져오지 않음). 자동 점검을 못 하므로 선생님이 확인한 뒤 공개된다.
-    const AI_HOSTS = [/(^|\.)chatgpt\.com$/, /(^|\.)openai\.com$/, /^gemini\.google\.com$/, /^g\.co$/, /^aistudio\.google\.com$/,
-      /(^|\.)claude\.ai$/, /(^|\.)claude\.site$/, /^copilot\.microsoft\.com$/, /(^|\.)perplexity\.ai$/, /(^|\.)wrtn\.ai$/];
-    function linkWhy(input, why) {
+    // 링크로 올리기: 인터넷 주소면 모두 「새 창으로 여는 가판대」다(가져오지 않음). 자동 점검을 못 하므로 선생님이 열어 보고 공개한다.
+    // 몇몇 사이트는 친구들이 열 수 있게 하는 방법을 덧붙여 알려 준다.
+    function linkNote(url) {
       let h = '';
-      try { h = new URL(/^[a-z][a-z0-9+.-]*:/i.test(input.trim()) ? input.trim() : 'https://' + input.trim()).hostname.toLowerCase(); } catch (e) { h = ''; }
-      if (AI_HOSTS.some((re) => re.test(h))) return 'AI 대화의 공유 링크로는 가판대를 세울 수 없어요. AI 화면에서 코드를 복사해 「코드를 붙여 넣을래요」에 넣거나, .html 파일로 저장해 올려 주세요.';
-      if (h === 'docs.google.com') return '구글 문서·시트·슬라이드는 앱이 아니에요. AI가 만든 HTML 파일을 구글 드라이브에 올려 공유한 링크를 넣거나, 파일을 「파일 고르기」로 올려 주세요.';
-      if (/(^|\.)github\.com$/.test(h) || h === 'raw.githubusercontent.com') return 'github.com 주소는 코드 화면이에요. 저장소의 Settings → Pages에서 만든 주소(아이디.github.io/저장소)를 넣거나, 코드를 복사해 「코드를 붙여 넣을래요」에 넣어 주세요.';
-      return why;
+      try { h = new URL(url).hostname; } catch (e) { return ''; }
+      if (h === 'script.google.com') return 'Apps Script 웹 앱은 배포할 때 「액세스 권한이 있는 사용자」를 「모든 사용자」로 해 두어야 친구들이 열 수 있어요.';
+      if (h === 'drive.google.com') return '구글 드라이브 링크는 드라이브의 파일 화면이 새 창으로 열려요. 공유를 「링크가 있는 모든 사용자」로 해 두어야 친구들이 열 수 있어요. 놀이공원 안에서 앱이 바로 움직이게 하려면 파일을 내려받아 「파일 고르기」로 올려요.';
+      if (h === 'docs.google.com') return '구글 문서·시트·슬라이드는 공유를 「링크가 있는 모든 사용자」로 해 두어야 친구들이 열 수 있어요.';
+      if (h === 'github.com' || h === 'www.github.com') return 'github.com 주소는 코드 화면이 열려요. 앱이 움직이는 주소는 저장소의 Settings → Pages에서 만든 주소(아이디.github.io/저장소)예요.';
+      return '';
     }
     // 앞서 고른 링크가 있으면 내려놓는다(틀린 주소를 넣었는데 예전 링크로 올라가지 않게)
     function dropLink() { if (S.link) { S.link = ''; renderCheck(); drawCard(); validate(); } }
@@ -566,7 +566,7 @@
     function fromLink() {
       const v = $('#linkUrl').value;
       const lk = C.checkLink(v);
-      if (!lk.ok) { linkBad(linkWhy(v, lk.why)); return; }
+      if (!lk.ok) { linkBad(lk.why); return; }
       S.token++;
       S.html = ''; S.thumb = ''; S.check = null; S.link = lk.url;
       $('#linkUrl').removeAttribute('aria-invalid');
@@ -609,7 +609,7 @@
         out.append(el('div', { class: 'check hold' },
           el('strong', { text: '새 창으로 여는 가판대예요. 선생님이 열어 보고 확인한 뒤 가판대가 서요.' }),
           el('p', { text: '놀이공원의 자동 점검을 거치지 않아요. 올리기 전에 앱 화면에 실명·학번·연락처·얼굴 사진이 없는지 직접 확인해 주세요.' }),
-          /^https:\/\/drive\.google\.com\//.test(S.link) ? el('p', { class: 'drive-note', text: '구글 드라이브 링크는 드라이브의 파일 화면이 새 창으로 열려요. 공유를 「링크가 있는 모든 사용자」로 해 두어야 친구들이 열 수 있어요. 놀이공원 안에서 앱이 바로 움직이게 하려면 파일을 내려받아 「파일 고르기」로 올려요.' }) : null,
+          linkNote(S.link) ? el('p', { class: 'link-note', text: linkNote(S.link) }) : null,
           el('a', { class: 'btn ghost small', href: S.link, target: '_blank', rel: 'noopener noreferrer', text: '내 앱 새 창에서 확인하기 ↗' })));
         return;
       }
@@ -807,7 +807,7 @@
       form.hidden = false;
       const edit = S.mode === 'edit';
       $('#fileStep').textContent = edit ? '새 앱 파일 (바꿀 때만)' : '앱 파일';
-      $('#fileHint').textContent = edit ? '새 파일·코드·링크를 넣지 않으면 앱 내용은 그대로예요. 받은 스티커는 그대로 남아요.' : 'AI가 만들어 준 HTML 파일을 고르거나 코드를 붙여 넣으면 바로 점검하고 미리 보여 줘요. 구글 드라이브나 GitHub 같은 곳에 올린 앱은 링크로 올릴 수 있어요.';
+      $('#fileHint').textContent = edit ? '새 파일·코드·링크를 넣지 않으면 앱 내용은 그대로예요. 받은 스티커는 그대로 남아요.' : 'AI가 만들어 준 HTML 파일을 고르거나 코드를 붙여 넣으면 바로 점검하고 미리 보여 줘요. 인터넷에 올린 앱(웹 사이트·Apps Script·구글 드라이브 등)은 링크로 올릴 수 있어요.';
       sendBtn.textContent = edit ? '고친 내용 올리기' : '가판대 세우기';
       $('#deleteBox').hidden = !edit;
       pickers(); drawCard(); validate();
